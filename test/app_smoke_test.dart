@@ -6,9 +6,15 @@ import 'package:merge_block_puzzle/l10n/l10n.dart';
 import 'package:merge_block_puzzle/l10n/strings_a.dart' as a;
 import 'package:merge_block_puzzle/l10n/strings_b.dart' as b;
 import 'package:merge_block_puzzle/l10n/strings_en.dart';
+import 'package:merge_block_puzzle/l10n/strings_en2.dart';
 import 'package:merge_block_puzzle/main.dart';
 import 'package:merge_block_puzzle/services/storage.dart';
+import 'package:merge_block_puzzle/ui/screens/achievements_screen.dart';
 import 'package:merge_block_puzzle/ui/screens/daily_screen.dart';
+import 'package:merge_block_puzzle/ui/screens/game_screen.dart';
+import 'package:merge_block_puzzle/ui/screens/modes_screen.dart';
+import 'package:merge_block_puzzle/ui/screens/onboarding_screen.dart';
+import 'package:merge_block_puzzle/ui/screens/shop_screen.dart';
 import 'package:merge_block_puzzle/ui/screens/home_screen.dart';
 import 'package:merge_block_puzzle/ui/screens/settings_screen.dart';
 import 'package:merge_block_puzzle/ui/widgets/board_view.dart';
@@ -28,7 +34,7 @@ void phone(WidgetTester t) {
 
 void main() {
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'tutorial': true, 'lang': 'en'});
+    SharedPreferences.setMockInitialValues({'onboarding': true, 'lang': 'en', 'mech_ice': true, 'mech_bomb': true, 'mech_locked': true, 'mech_wild': true, 'mech_boss': true, 'mech_gravity': true});
     await Storage.init();
     L10n.instance.load();
   });
@@ -42,6 +48,9 @@ void main() {
     for (final e in tables.entries) {
       final missing = en.keys.where((k) => !e.value.containsKey(k)).toList();
       expect(missing, isEmpty, reason: '${e.key} is missing $missing');
+      final extra = L10n.extraTable(e.key);
+      final missing2 = en2.keys.where((k) => !extra.containsKey(k)).toList();
+      expect(missing2, isEmpty, reason: '${e.key} is missing v1.2 keys $missing2');
     }
   });
 
@@ -73,11 +82,11 @@ void main() {
     phone(tester);
     await tester.pumpWidget(const MergeBlockApp(home: SettingsScreen()));
     await settle(tester);
-    expect(find.text('Remove Ads'), findsOneWidget);
-    expect(find.text('Contact Us'), findsOneWidget);
-    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('Language'), findsOneWidget);
 
     for (final page in ['Contact Us', 'Privacy Policy', 'Remove Ads']) {
+      await tester.scrollUntilVisible(find.text(page), 150, scrollable: find.byType(Scrollable).first);
+      await settle(tester, 3);
       await tester.tap(find.text(page));
       await settle(tester);
       expect(tester.takeException(), isNull, reason: page);
@@ -85,6 +94,8 @@ void main() {
       await settle(tester);
     }
 
+    await tester.scrollUntilVisible(find.text('Language'), -150, scrollable: find.byType(Scrollable).first);
+    await settle(tester, 3);
     await tester.tap(find.text('Language'));
     await settle(tester);
     await tester.tap(find.text('Español'));
@@ -92,7 +103,7 @@ void main() {
     await tester.tap(find.byType(BackButtonIcon).last);
     await settle(tester);
     expect(find.text('Ajustes'), findsOneWidget);
-    expect(find.text('Quitar anuncios'), findsOneWidget);
+    expect(find.text('Idioma'), findsOneWidget);
     expect(tester.takeException(), isNull);
     L10n.instance.select('en');
   });
@@ -167,4 +178,74 @@ void main() {
     }
     expect(steps, greaterThan(0));
   });
-}
+
+  testWidgets('onboarding pages swipe through to home', (tester) async {
+    phone(tester);
+    await tester.pumpWidget(const MergeBlockApp(home: OnboardingScreen()));
+    await settle(tester);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('NEXT'));
+      await settle(tester, 8);
+    }
+    expect(find.text('LET\'S PLAY!'), findsOneWidget);
+    await tester.tap(find.text('LET\'S PLAY!'));
+    await settle(tester, 10);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(Storage.instance.seenOnboarding, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shop, achievements and modes render', (tester) async {
+    phone(tester);
+    Storage.instance.coins = 5000;
+    Storage.instance.unlockedLevel = 60;
+    for (final page in const [ShopScreen(), AchievementsScreen(), ModesScreen()]) {
+      await tester.pumpWidget(MergeBlockApp(home: page));
+      await settle(tester);
+      expect(tester.takeException(), isNull, reason: '$page');
+    }
+    // Buy and equip a skin.
+    await tester.pumpWidget(const MergeBlockApp(home: ShopScreen()));
+    await settle(tester);
+    await tester.tap(find.text('Neon'));
+    await settle(tester, 6);
+    await tester.tap(find.text('Buy'));
+    await settle(tester, 6);
+    expect(Storage.instance.skin, 'neon');
+    expect(Storage.instance.coins, 5000 - 600);
+    // Themes tab.
+    await tester.tap(find.text('Themes'));
+    await settle(tester);
+    expect(find.text('Deep Space'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final level in const [20, 35, 50, 75, 100, 150]) {
+    testWidgets('level $level with its mechanic plays without errors', (tester) async {
+      phone(tester);
+      await tester.pumpWidget(MergeBlockApp(home: GameScreen(controller: GameController.start(level))));
+      await settle(tester, 10);
+      final board = tester.getRect(find.byType(BoardView));
+      final cell = board.width / 5;
+      for (var i = 0; i < 6; i++) {
+        await tester.tapAt(Offset(board.left + cell * (i % 5) + cell / 2, board.bottom - 10));
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tapAt(Offset(board.left + cell * ((i + 1) % 5) + cell / 2, board.bottom - 10));
+        await settle(tester, 20);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('time attack and endless run', (tester) async {
+    phone(tester);
+    final ta = GameController.timeAttack();
+    await tester.pumpWidget(MergeBlockApp(home: GameScreen(controller: ta)));
+    await settle(tester, 20);
+    expect(ta.timeLeft, lessThan(120));
+    expect(find.text('TIME ATTACK'), findsOneWidget);
+    await tester.pumpWidget(MergeBlockApp(home: GameScreen(key: UniqueKey(), controller: GameController.endless())));
+    await settle(tester, 10);
+    expect(find.text('ENDLESS'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });}

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config.dart';
 import '../../game/game_controller.dart';
+import '../../game/level_config.dart';
 import '../../l10n/l10n.dart';
 import '../../services/ads_service.dart';
 import '../../services/audio_service.dart';
@@ -125,7 +126,7 @@ class _LevelCompleteDialogState extends State<LevelCompleteDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _Title('${tr('level')} ${game.level}', color: AppColors.accent),
-          _Title(tr('complete')),
+          _Title(game.config.isBoss ? tr('bossDefeated') : tr('complete')),
           const SizedBox(height: 12),
           SizedBox(
             height: 92,
@@ -158,7 +159,46 @@ class _LevelCompleteDialogState extends State<LevelCompleteDialog> {
             ),
           ),
           const SizedBox(height: 6),
-          Pulse(amount: 0.05, child: TilePaint(exp: game.config.goalExp, size: 60, glow: true)),
+          Pulse(
+            amount: 0.05,
+            child: game.config.isBoss
+                ? const Text('🏆', style: TextStyle(fontSize: 52))
+                : TilePaint(exp: game.config.goalExp, size: 60, glow: true),
+          ),
+          if (game.lastUnlocks.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Entrance(
+              delay: const Duration(milliseconds: 900),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFFF7AD9), Color(0xFFB07CFF)]),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: const [BoxShadow(color: Color(0x66FF7AD9), blurRadius: 14)],
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.lock_open_rounded, color: Colors.white, size: 20),
+                        const SizedBox(width: 6),
+                        Text(tr('newUnlocks').toUpperCase(),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      game.lastUnlocks.map(tr).join('  •  '),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           _row(tr('score'), CountUp(value: game.score, style: _valueStyle)),
           _row(tr('moves'), Text('${game.moves}', style: _valueStyle)),
@@ -207,25 +247,54 @@ class GameOverDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canRevive = !game.revived && game.coins >= GameController.reviveCost;
+    final canRevive = game.canRevive;
+    final subtitle = switch (game.mode) {
+      GameMode.daily => tr('dailyChallenge'),
+      GameMode.endless => tr('endless'),
+      GameMode.timeAttack => tr('timeAttack'),
+      GameMode.level => '${tr('level')} ${game.level}',
+    };
     return GlassCard(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _Title(tr('boardFull'), color: AppColors.danger),
+          _Title(game.timeUp ? tr('timeUp') : tr('boardFull'), color: game.timeUp ? AppColors.accent : AppColors.danger),
           const SizedBox(height: 10),
-          Text(game.isDaily ? tr('dailyChallenge') : '${tr('level')} ${game.level}',
-              style: const TextStyle(color: AppColors.textDim, fontSize: 17, fontWeight: FontWeight.w700)),
+          Text(subtitle, style: const TextStyle(color: AppColors.textDim, fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           CountUp(
             value: game.score,
             style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w900),
           ),
-          if (!game.isDaily)
+          if (game.newBest)
+            Pulse(
+              child: Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(12)),
+                child: Text(tr('newBest').toUpperCase(),
+                    style: const TextStyle(color: Color(0xFF5A3A00), fontWeight: FontWeight.w900)),
+              ),
+            )
+          else if (!game.isDaily)
             Text('${tr('best')} ${formatScore(game.best)}',
                 style: const TextStyle(color: AppColors.accent, fontSize: 16, fontWeight: FontWeight.w800)),
+          if (game.isScoreMode && game.lastCoins > 0) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.monetization_on_rounded, color: AppColors.accent, size: 20),
+                CountUp(
+                  value: game.lastCoins,
+                  prefix: ' +',
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 20),
-          if (!game.revived)
+          if (!game.revived && game.mode != GameMode.timeAttack)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: PuffyButton(
@@ -385,56 +454,86 @@ class _BoosterAdDialogState extends State<BoosterAdDialog> {
   }
 }
 
-class HowToPlayDialog extends StatelessWidget {
-  const HowToPlayDialog({super.key});
+/// Introduces a block type the first time it shows up in a level.
+class MechanicIntroDialog extends StatelessWidget {
+  const MechanicIntroDialog({super.key, required this.mechanic});
+  final Mechanic mechanic;
 
   @override
   Widget build(BuildContext context) {
-    Widget step(int i, IconData icon, String text) => Entrance(
-          delay: Duration(milliseconds: 120 + i * 90),
-          offset: const Offset(24, 0),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: AppColors.accent, size: 24),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(text,
-                      style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.3, fontWeight: FontWeight.w600)),
-                ),
-              ],
-            ),
-          ),
-        );
+    final Widget demo = switch (mechanic) {
+      Mechanic.ice => const Row(mainAxisSize: MainAxisSize.min, children: [
+          TilePaint(exp: 4, size: 58, ice: 2),
+          SizedBox(width: 10),
+          Icon(Icons.arrow_forward_rounded, color: Colors.white),
+          SizedBox(width: 10),
+          TilePaint(exp: 4, size: 58, ice: 1),
+          SizedBox(width: 10),
+          Icon(Icons.arrow_forward_rounded, color: Colors.white),
+          SizedBox(width: 10),
+          TilePaint(exp: 4, size: 58),
+        ]),
+      Mechanic.bomb => const TilePaint(exp: 5, size: 78, bomb: true, glow: true),
+      Mechanic.locked => const Row(mainAxisSize: MainAxisSize.min, children: [
+          TilePaint(exp: 3, size: 62, lockExp: 7),
+          SizedBox(width: 12),
+          Icon(Icons.key_rounded, color: AppColors.accent, size: 30),
+          SizedBox(width: 12),
+          TilePaint(exp: 7, size: 62, glow: true),
+        ]),
+      Mechanic.wild => const Row(mainAxisSize: MainAxisSize.min, children: [
+          TilePaint(exp: 0, size: 58, wild: true),
+          SizedBox(width: 8),
+          Icon(Icons.add_rounded, color: Colors.white),
+          SizedBox(width: 8),
+          TilePaint(exp: 6, size: 58),
+          SizedBox(width: 8),
+          Icon(Icons.arrow_forward_rounded, color: Colors.white),
+          SizedBox(width: 8),
+          TilePaint(exp: 7, size: 62, glow: true),
+        ]),
+      Mechanic.boss => const Padding(
+          padding: EdgeInsets.only(top: 14),
+          child: TilePaint(exp: 0, size: 84, bossHp: 6, bossMaxHp: 10),
+        ),
+      Mechanic.gravity => const Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            TilePaint(exp: 2, size: 40),
+            SizedBox(width: 6),
+            TilePaint(exp: 3, size: 40),
+            SizedBox(width: 6),
+            TilePaint(exp: 1, size: 40),
+          ]),
+          Icon(Icons.keyboard_double_arrow_down_rounded, color: Color(0xFF6FC3FF), size: 40),
+        ]),
+    };
     return GlassCard(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _Title(tr('howToPlay')),
-          const SizedBox(height: 14),
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TilePaint(exp: 3, size: 44),
-              SizedBox(width: 6),
-              Icon(Icons.add_rounded, color: Colors.white),
-              SizedBox(width: 6),
-              TilePaint(exp: 3, size: 44),
-              SizedBox(width: 6),
-              Icon(Icons.arrow_forward_rounded, color: Colors.white),
-              SizedBox(width: 6),
-              Pulse(child: TilePaint(exp: 4, size: 50, glow: true)),
-            ],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(color: AppColors.danger, borderRadius: BorderRadius.circular(12)),
+            child: Text(tr('newMechanic').toUpperCase(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
           ),
-          const SizedBox(height: 10),
-          step(0, Icons.swipe_rounded, tr('how1')),
-          step(1, Icons.merge_rounded, tr('how2')),
-          step(2, Icons.bolt_rounded, tr('how3')),
-          step(3, Icons.vertical_align_top_rounded, tr('how4')),
-          step(4, Icons.flag_rounded, tr('how5')),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          _Title(tr('mech_${mechanic.name}')),
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 120,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [const SunRays(size: 200, color: Color(0xFFB794FF)), Pulse(amount: 0.04, child: demo)],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            tr('mech_${mechanic.name}_d'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 16.5, height: 1.4, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 20),
           _btn(tr('gotIt'), _green, () => Navigator.pop(context)),
         ],
       ),

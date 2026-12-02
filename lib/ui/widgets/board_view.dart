@@ -154,7 +154,12 @@ class _BoardViewState extends State<BoardView> {
                     top: cellOrigin(gh.toC, gh.toR).dy - tile * 0.6,
                     width: tile * 2.2,
                     height: tile * 2.2,
-                    child: ParticleBurst(color: tileColors(gh.exp + 1).$1, size: tile * 2.2, seed: gh.key),
+                    child: ParticleBurst(
+                      color: gh.blast ? const Color(0xFFFF9F43) : tileColors(gh.exp + 1).$1,
+                      size: tile * 2.2,
+                      seed: gh.key,
+                      count: gh.blast ? 18 : 12,
+                    ),
                   ),
                 // Score and combo popups.
                 for (final t in g.texts)
@@ -189,13 +194,21 @@ class _BoardViewState extends State<BoardView> {
       width: size,
       height: size,
       child: BlockTile(
-        exp: t.exp,
+        tile: t,
         size: size,
-        pulse: t.pulse,
-        risen: t.risen,
         lifted: isDragged || isSelected,
       ),
     );
+  }
+
+  /// Frozen, locked and boss blocks can't be picked up: buzz instead.
+  bool _pickable(int c) {
+    final b = g.board;
+    if (b.height(c) == 0) return false;
+    if (b.columns[c].last.movable) return true;
+    AudioService.instance.play(Sfx.tap, volume: 0.4);
+    AudioService.instance.haptic();
+    return false;
   }
 
   ({int c, int r})? _cellAt(Offset p, double cell) {
@@ -214,7 +227,7 @@ class _BoardViewState extends State<BoardView> {
     }
     final c = _colAt(p.dx, cell);
     if (_fromCol == null) {
-      if (g.board.height(c) == 0) return;
+      if (!_pickable(c)) return;
       AudioService.instance.play(Sfx.pick, volume: 0.5);
       setState(() {
         _fromCol = c;
@@ -230,7 +243,7 @@ class _BoardViewState extends State<BoardView> {
   void _onPanStart(Offset p, double cell) {
     if (g.busy || g.hammerMode) return;
     final c = _colAt(p.dx, cell);
-    if (g.board.height(c) == 0) {
+    if (!_pickable(c)) {
       setState(_clearSelection);
       return;
     }
@@ -347,10 +360,10 @@ class _FloatText extends StatelessWidget {
         text.text,
         textAlign: TextAlign.center,
         style: TextStyle(
-          fontSize: big ? cell * 0.62 : cell * 0.3,
+          fontSize: big ? cell * 0.62 : (text.danger ? cell * 0.42 : cell * 0.3),
           fontWeight: FontWeight.w900,
           fontStyle: big ? FontStyle.italic : FontStyle.normal,
-          color: big ? AppColors.accent : Colors.white,
+          color: big ? AppColors.accent : (text.danger ? AppColors.danger : Colors.white),
           shadows: const [
             Shadow(color: Color(0xAA2B1F6B), offset: Offset(0, 3), blurRadius: 0),
             Shadow(color: Color(0x88000000), blurRadius: 8),

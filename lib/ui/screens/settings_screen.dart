@@ -7,14 +7,17 @@ import '../../services/audio_service.dart';
 import '../../services/billing_service.dart';
 import '../../services/storage.dart';
 import '../theme.dart';
-import '../widgets/common.dart';
-import '../widgets/dialogs.dart';
 import '../widgets/fx.dart';
 import '../widgets/sub_page.dart';
+import '../../game/cosmetics.dart';
+import '../../services/notification_service.dart';
+import '../../services/social_service.dart';
 import 'contact_screen.dart';
 import 'languages_screen.dart';
+import 'onboarding_screen.dart';
 import 'privacy_screen.dart';
 import 'remove_ads_screen.dart';
+import 'shop_screen.dart';
 
 /// Single home for every option: audio, language, purchases and support.
 class SettingsScreen extends StatefulWidget {
@@ -47,6 +50,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating));
     setState(() {});
+  }
+
+  Future<void> _toggleReminder(bool on) async {
+    if (on) {
+      final ok = await NotificationService.instance.enable();
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(tr('notifDenied')), behavior: SnackBarBehavior.floating));
+      }
+    } else {
+      await NotificationService.instance.disable();
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: s.reminderHour, minute: s.reminderMinute),
+    );
+    if (picked == null) return;
+    await NotificationService.instance.setTime(picked.hour, picked.minute);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -107,7 +134,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.help_rounded,
             color: const Color(0xFFFFB36B),
             title: tr('howToPlay'),
-            onTap: () => showPopDialog(context, const HowToPlayDialog()),
+            onTap: () => _go(const OnboardingScreen(replay: true)),
+          ),
+          SettingRow(
+            icon: Icons.palette_rounded,
+            color: const Color(0xFFFF7AD9),
+            title: tr('skinsThemes'),
+            value: tr(Cosmetics.instance.skin.nameKey),
+            onTap: () => _go(const ShopScreen()),
+          ),
+        ]),
+        SectionLabel(tr('notifications')),
+        RowGroup(rows: [
+          SettingRow(
+            icon: Icons.notifications_active_rounded,
+            color: const Color(0xFFFFC94A),
+            title: tr('dailyReminder'),
+            trailing: GameSwitch(value: s.reminderOn, onChanged: _toggleReminder),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            child: s.reminderOn
+                ? SettingRow(
+                    icon: Icons.schedule_rounded,
+                    color: const Color(0xFF6FA8FF),
+                    title: tr('reminderTime'),
+                    value: TimeOfDay(hour: s.reminderHour, minute: s.reminderMinute).format(context),
+                    onTap: _pickTime,
+                  )
+                : const SizedBox(width: double.infinity),
           ),
         ]),
         SectionLabel(tr('purchases')),
@@ -128,6 +184,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ]),
         SectionLabel(tr('support')),
         RowGroup(rows: [
+          SettingRow(
+            icon: Icons.star_rounded,
+            color: AppColors.accent,
+            title: tr('rateUs'),
+            onTap: SocialService.rate,
+          ),
+          SettingRow(
+            icon: Icons.share_rounded,
+            color: const Color(0xFF3DDC97),
+            title: tr('shareFriends'),
+            onTap: SocialService.share,
+          ),
           SettingRow(
             icon: Icons.mail_rounded,
             color: const Color(0xFF6FC3FF),

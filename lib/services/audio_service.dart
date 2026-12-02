@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../game/cosmetics.dart';
 import 'storage.dart';
 
 enum Sfx {
@@ -25,9 +26,11 @@ enum Sfx {
   star,
   whoosh,
   celebrate,
+  crack,
+  hit,
 }
 
-/// Synthesises every sound effect and the music loop at startup (in a
+/// Synthesises every sound effect and each theme's music loop (in a
 /// background isolate), so the game ships with no audio files to license.
 class AudioService {
   AudioService._();
@@ -36,16 +39,18 @@ class AudioService {
   final Map<Sfx, AudioPool> _pools = {};
   AudioPlayer? _music;
   bool _ready = false;
+  String? _musicTheme;
+  Directory? _dir;
 
   Future<void> init() async {
     if (_ready) return;
     try {
-      final dir = await getTemporaryDirectory();
-      final wavs = await compute(_renderAll, 0);
+      _dir = await getTemporaryDirectory();
+      final wavs = await compute(_renderSfx, 0);
       final ctx = AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build();
       await AudioPlayer.global.setAudioContext(ctx);
       for (final s in Sfx.values) {
-        final f = File('${dir.path}/sfx2_${s.name}.wav');
+        final f = File('${_dir!.path}/sfx3_${s.name}.wav');
         await f.writeAsBytes(wavs[s.name]!, flush: true);
         _pools[s] = await AudioPool.create(
           source: DeviceFileSource(f.path),
@@ -53,17 +58,30 @@ class AudioService {
           audioContext: ctx,
         );
       }
-      final m = File('${dir.path}/music2_loop.wav');
-      await m.writeAsBytes(wavs['music']!, flush: true);
       _music = AudioPlayer();
       await _music!.setReleaseMode(ReleaseMode.loop);
       await _music!.setVolume(0.32);
-      await _music!.setSource(DeviceFileSource(m.path));
       _ready = true;
-      if (Storage.instance.music) await _music!.resume();
+      await applyTheme(Cosmetics.instance.theme);
     } catch (e) {
       debugPrint('Audio disabled: $e');
     }
+  }
+
+  /// Renders (once, then cached on disk) and starts the theme's music.
+  Future<void> applyTheme(ThemeDef theme) async {
+    if (!_ready || _musicTheme == theme.id) return;
+    _musicTheme = theme.id;
+    final f = File('${_dir!.path}/music4_${theme.id}.wav');
+    if (!await f.exists()) {
+      final m = theme.music;
+      final bytes = await compute(_renderMusic, <num>[m.bpm, m.transpose, m.progression, m.minor ? 1 : 0]);
+      await f.writeAsBytes(bytes, flush: true);
+    }
+    if (_musicTheme != theme.id) return; // switched again meanwhile
+    await _music!.stop();
+    await _music!.setSource(DeviceFileSource(f.path));
+    if (Storage.instance.music) await _music!.resume();
   }
 
   void play(Sfx s, {double volume = 0.8}) {
@@ -97,12 +115,9 @@ class AudioService {
 
 const int _rate = 22050;
 
-Map<String, Uint8List> _renderAll(int _) {
-  return {
-    for (final s in Sfx.values) s.name: _wav(_synth(s)),
-    'music': _wav(_musicLoop()),
-  };
-}
+Map<String, Uint8List> _renderSfx(int _) => {for (final s in Sfx.values) s.name: _wav(_synth(s))};
+
+Uint8List _renderMusic(List<num> spec) => _wav(_musicLoop(spec));
 
 Float64List _buf(double seconds) => Float64List((seconds * _rate).round());
 
@@ -286,24 +301,75 @@ Float64List _synth(Sfx s) {
         _tone(b, 1.0 + k * 0.08, 0.25, _midi(96 + (k % 3) * 3), amp: 0.04, decay: 15);
       }
       return _reverb(b, mix: 0.32);
+    case Sfx.crack:
+      final b = _buf(0.35);
+      for (var k = 0; k < 4; k++) {
+        _noise(b, k * 0.035, 0.06, amp: 0.35 - k * 0.06, decay: 70, seed: 20 + k);
+        _tone(b, k * 0.035, 0.08, 2400 - k * 250, amp: 0.08, decay: 60, partials: const [1]);
+      }
+      _tone(b, 0, 0.25, _midi(91), amp: 0.12, decay: 14, partials: const [1, 0.4]);
+      return _reverb(b, mix: 0.25);
+    case Sfx.hit:
+      final b = _buf(0.45);
+      _tone(b, 0, 0.3, 90, amp: 0.8, decay: 12, sweep: -0.4, partials: const [1, 0.6, 0.3]);
+      _noise(b, 0, 0.12, amp: 0.3, decay: 40, seed: 31, tone: 0.5);
+      _tone(b, 0.02, 0.2, 330, amp: 0.15, decay: 18, sweep: -0.3, partials: const [1, 0.5]);
+      return _reverb(b, mix: 0.2);
   }
 }
 
-/// ~29 s relaxed loop: warm pads, plucked arpeggios, soft bass, light
-/// percussion and a pentatonic melody that answers itself.
-Float64List _musicLoop() {
-  const bpm = 100.0;
-  const beat = 60 / bpm; // 0.6 s
-  const bars = 12;
-  // I – V – vi – IV | IV – V – iii – vi | ii – V – I – I  (C major)
-  const chords = [
+// Chord progressions (bass + 3 voices, C-relative MIDI), one per theme.
+const List<List<List<int>>> _progressions = [
+  // Dusk: I – V – vi – IV | IV – V – iii – vi | ii – V – I – I
+  [
     [48, 60, 64, 67], [43, 59, 62, 67], [45, 60, 64, 69], [41, 60, 65, 69],
     [41, 60, 65, 69], [43, 59, 62, 67], [40, 59, 64, 67], [45, 60, 64, 69],
     [38, 62, 65, 69], [43, 59, 62, 67], [48, 60, 64, 67], [48, 60, 64, 72],
+  ],
+  // Ocean: Imaj7 – IVmaj7 drift with gentle lifts.
+  [
+    [48, 59, 64, 67], [41, 57, 64, 69], [48, 59, 64, 67], [41, 57, 64, 69],
+    [45, 60, 64, 71], [41, 57, 64, 69], [43, 62, 67, 71], [43, 62, 65, 71],
+    [48, 59, 64, 67], [41, 57, 64, 69], [43, 59, 62, 67], [48, 60, 64, 67],
+  ],
+  // Sakura: pentatonic-friendly I – iii – IV – I with suspensions.
+  [
+    [48, 60, 62, 67], [40, 59, 64, 67], [41, 60, 65, 69], [48, 60, 64, 67],
+    [45, 60, 64, 69], [40, 59, 62, 67], [41, 60, 65, 69], [43, 62, 67, 69],
+    [48, 60, 62, 67], [40, 59, 64, 67], [41, 60, 65, 69], [48, 60, 64, 72],
+  ],
+  // Forest (minor): i – VI – III – VII.
+  [
+    [45, 60, 64, 69], [41, 60, 65, 69], [48, 60, 64, 67], [43, 59, 62, 67],
+    [45, 60, 64, 69], [41, 60, 65, 69], [40, 59, 64, 68], [40, 59, 62, 68],
+    [38, 62, 65, 69], [41, 60, 65, 69], [40, 59, 64, 68], [45, 60, 64, 69],
+  ],
+  // Space (minor, sparse): i – iv – i – VI slow drones.
+  [
+    [45, 57, 64, 72], [45, 57, 64, 72], [38, 57, 62, 65], [38, 57, 62, 65],
+    [45, 57, 64, 72], [45, 57, 64, 72], [41, 57, 60, 65], [40, 56, 59, 64],
+    [45, 57, 64, 72], [38, 57, 62, 65], [41, 57, 60, 65], [45, 57, 64, 69],
+  ],
+];
+
+/// ~25–40 s loop: warm pads, plucked arpeggios, soft bass, light percussion
+/// and a pentatonic melody. [spec] = [bpm, transpose, progression, minor].
+Float64List _musicLoop(List<num> spec) {
+  final bpm = spec[0].toDouble();
+  final tr = spec[1].toInt();
+  final prog = spec[2].toInt() % _progressions.length;
+  final minor = spec[3] == 1;
+  final beat = 60 / bpm;
+  const bars = 12;
+  final chords = [
+    for (final ch in _progressions[prog]) [for (final n in ch) n + tr]
   ];
+  final sparse = prog == 4;
   final b = _buf(beat * 4 * bars + 0.01);
-  final rng = Random(42);
-  const penta = [72, 74, 76, 79, 81, 84];
+  final rng = Random(42 + prog);
+  final penta = [
+    for (final n in minor ? const [69, 72, 74, 76, 79, 81] : const [72, 74, 76, 79, 81, 84]) n + tr
+  ];
   for (var bar = 0; bar < bars; bar++) {
     final ch = chords[bar];
     final t0 = bar * 4 * beat;
@@ -316,16 +382,19 @@ Float64List _musicLoop() {
     _tone(b, t0, beat * 1.8, _midi(ch[0]), amp: 0.2, attack: 0.01, decay: 2.2, partials: const [1, 0.5, 0.2]);
     _tone(b, t0 + beat * 2, beat * 1.8, _midi(ch[0] + 7), amp: 0.14, attack: 0.01, decay: 2.2,
         partials: const [1, 0.5, 0.2]);
-    // Arpeggio in eighths.
+    // Arpeggio in eighths (quarters for the sparse space theme).
     const pat = [1, 2, 3, 2, 3, 1, 2, 3];
-    for (var e = 0; e < 8; e++) {
-      _tone(b, t0 + e * beat / 2, beat, _midi(ch[pat[e]] + 12), amp: 0.05, decay: 7,
-          partials: const [1, 0.3, 0.1]);
+    final steps = sparse ? 4 : 8;
+    for (var e = 0; e < steps; e++) {
+      _tone(b, t0 + e * beat * 4 / steps, beat * (sparse ? 2 : 1), _midi(ch[pat[e]] + 12),
+          amp: sparse ? 0.04 : 0.05, decay: sparse ? 2.5 : 7, partials: const [1, 0.3, 0.1]);
     }
-    // Hats on off-beats, soft kick on 1 and 3.
-    for (var q = 0; q < 4; q++) {
-      _noise(b, t0 + q * beat + beat / 2, 0.05, amp: 0.035, decay: 80, seed: bar * 4 + q);
-      if (q.isEven) _tone(b, t0 + q * beat, 0.18, 65, amp: 0.22, decay: 20, sweep: -0.5, partials: const [1]);
+    // Hats on off-beats, soft kick on 1 and 3 (no drums in space).
+    if (!sparse) {
+      for (var q = 0; q < 4; q++) {
+        _noise(b, t0 + q * beat + beat / 2, 0.05, amp: 0.035, decay: 80, seed: bar * 4 + q);
+        if (q.isEven) _tone(b, t0 + q * beat, 0.18, 65, amp: 0.22, decay: 20, sweep: -0.5, partials: const [1]);
+      }
     }
     // Melody on alternating phrases.
     if (bar % 4 == 1 || bar % 4 == 2 || bar >= 9) {

@@ -5,7 +5,10 @@ import 'package:flutter/widgets.dart';
 import '../services/storage.dart';
 import 'strings_a.dart' as a;
 import 'strings_b.dart' as b;
+import 'strings_c.dart' as c;
+import 'strings_d.dart' as d;
 import 'strings_en.dart';
+import 'strings_en2.dart';
 
 class AppLanguage {
   const AppLanguage(this.code, this.nativeName, this.englishName);
@@ -75,8 +78,29 @@ class L10n extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// v1.2 feature strings, kept in separate tables.
+  static const Map<String, Map<String, String>> _tables2 = {
+    'en': en2,
+    'hi': c.hi,
+    'es': c.es,
+    'fr': c.fr,
+    'de': c.de,
+    'pt': c.pt,
+    'ru': c.ru,
+    'it': c.it,
+    'ja': d.ja,
+    'ko': d.ko,
+    'zh': d.zh,
+    'ar': d.ar,
+    'tr': d.tr,
+    'id': d.id,
+    'vi': d.vi,
+  };
+
+  static Map<String, String> extraTable(String code) => _tables2[code] ?? const {};
+
   String get(String key, [Map<String, Object>? args]) {
-    var s = _tables[_code]?[key] ?? en[key] ?? key;
+    var s = _tables[_code]?[key] ?? _tables2[_code]?[key] ?? en[key] ?? en2[key] ?? key;
     if (args != null) {
       args.forEach((k, v) => s = s.replaceAll('{$k}', '$v'));
     }

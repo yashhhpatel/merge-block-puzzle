@@ -5,8 +5,20 @@
 /// never have gaps.
 library;
 
+enum Enter { none, fromBelow, fromAbove }
+
 class Tile {
-  Tile({required this.id, required this.exp, this.risen = false});
+  Tile({
+    required this.id,
+    required this.exp,
+    this.enter = Enter.none,
+    this.ice = 0,
+    this.bomb = false,
+    this.wild = false,
+    this.lockExp = 0,
+    this.bossHp = 0,
+    this.bossMaxHp = 0,
+  });
 
   /// Unique, stable id used as an animation key.
   final int id;
@@ -14,25 +26,80 @@ class Tile {
   /// Value is `2^exp` (exp 1 → 2, exp 11 → 2048).
   int exp;
 
-  /// True for tiles that entered from the rising bottom row this turn.
-  bool risen;
+  /// How the tile should animate in on its first frame.
+  Enter enter;
 
-  /// Bumped each time this tile absorbs a merge, to trigger the pop animation.
+  /// Ice layers: 2 = frozen, 1 = cracked, 0 = free. Frozen tiles can't
+  /// move or merge; each merge next to them removes a layer.
+  int ice;
+
+  /// Clears the 3×3 area around it when it merges.
+  bool bomb;
+
+  /// Copies the value of a neighbour, then merges with it.
+  bool wild;
+
+  /// If > 0 the tile is locked until a tile of `2^lockExp` exists.
+  int lockExp;
+
+  /// Boss block health; > 0 means this tile is the boss.
+  int bossHp;
+  int bossMaxHp;
+
+  /// Bumped on merges/cracks/hits to trigger the pop animation.
   int pulse = 0;
+
+  bool get isBoss => bossHp > 0;
+  bool get isLocked => lockExp > 0;
+  bool get isFrozen => ice > 0;
+
+  /// Can the player pick this tile up?
+  bool get movable => !isFrozen && !isLocked && !isBoss;
+
+  /// Can this tile join a merge group (wilds resolve first)?
+  bool get mergeable => movable && !wild;
+
+  /// Counts towards goals / highest-block stats.
+  bool get countsForValue => !isLocked && !isBoss && !wild;
 
   int get value => 1 << exp;
 
-  Tile copy() => Tile(id: id, exp: exp, risen: false)..pulse = pulse;
+  Tile copy() => Tile(
+        id: id,
+        exp: exp,
+        ice: ice,
+        bomb: bomb,
+        wild: wild,
+        lockExp: lockExp,
+        bossHp: bossHp,
+        bossMaxHp: bossMaxHp,
+      )..pulse = pulse;
 
-  Map<String, dynamic> toJson() => {'i': id, 'e': exp};
+  Map<String, dynamic> toJson() => {
+        'i': id,
+        'e': exp,
+        if (ice > 0) 'ice': ice,
+        if (bomb) 'b': 1,
+        if (wild) 'w': 1,
+        if (lockExp > 0) 'l': lockExp,
+        if (bossHp > 0) 'hp': bossHp,
+        if (bossMaxHp > 0) 'mhp': bossMaxHp,
+      };
 
-  factory Tile.fromJson(Map<String, dynamic> j) =>
-      Tile(id: j['i'] as int, exp: j['e'] as int);
+  factory Tile.fromJson(Map<String, dynamic> j) => Tile(
+        id: j['i'] as int,
+        exp: j['e'] as int,
+        ice: j['ice'] as int? ?? 0,
+        bomb: j['b'] == 1,
+        wild: j['w'] == 1,
+        lockExp: j['l'] as int? ?? 0,
+        bossHp: j['hp'] as int? ?? 0,
+        bossMaxHp: j['mhp'] as int? ?? 0,
+      );
 }
 
 class Board {
-  Board(this.cols, this.rows)
-      : columns = List.generate(cols, (_) => <Tile>[]);
+  Board(this.cols, this.rows) : columns = List.generate(cols, (_) => <Tile>[]);
 
   Board._raw(this.cols, this.rows, this.columns);
 
@@ -52,14 +119,24 @@ class Board {
     return r < col.length ? col[r] : null;
   }
 
+  /// Highest value among regular tiles (locks, bosses and wilds excluded).
   int get maxExp {
     var m = 0;
     for (final col in columns) {
       for (final t in col) {
-        if (t.exp > m) m = t.exp;
+        if (t.countsForValue && t.exp > m) m = t.exp;
       }
     }
     return m;
+  }
+
+  Tile? get boss {
+    for (final col in columns) {
+      for (final t in col) {
+        if (t.isBoss) return t;
+      }
+    }
+    return null;
   }
 
   Iterable<({Tile tile, int c, int r})> get cells sync* {
@@ -78,8 +155,7 @@ class Board {
     return null;
   }
 
-  Board copy() =>
-      Board._raw(cols, rows, [for (final col in columns) [for (final t in col) t.copy()]]);
+  Board copy() => Board._raw(cols, rows, [for (final col in columns) [for (final t in col) t.copy()]]);
 
   Map<String, dynamic> toJson() => {
         'cols': cols,
@@ -91,16 +167,14 @@ class Board {
 
   factory Board.fromJson(Map<String, dynamic> j) {
     final data = (j['data'] as List)
-        .map((col) => (col as List)
-            .map((t) => Tile.fromJson(Map<String, dynamic>.from(t as Map)))
-            .toList())
+        .map((col) => (col as List).map((t) => Tile.fromJson(Map<String, dynamic>.from(t as Map))).toList())
         .toList();
     return Board._raw(j['cols'] as int, j['rows'] as int, data);
   }
 }
 
-/// A tile that is being absorbed by a merge: it flies from its cell to the
-/// surviving tile's cell and fades out.
+/// A tile leaving the board: absorbed by a merge (flies to the survivor),
+/// blown up, or smashed (fades in place).
 class MergeGhost {
   MergeGhost({
     required this.key,
@@ -109,11 +183,13 @@ class MergeGhost {
     required this.fromR,
     required this.toC,
     required this.toR,
+    this.blast = false,
   });
 
   final int key;
   final int exp;
   final int fromC, fromR, toC, toR;
+  final bool blast;
 }
 
 /// Floating text such as score popups and combo callouts.
@@ -124,10 +200,12 @@ class FloatingText {
     required this.c,
     required this.r,
     this.big = false,
+    this.danger = false,
   });
 
   final int key;
   final String text;
   final double c, r;
   final bool big;
+  final bool danger;
 }

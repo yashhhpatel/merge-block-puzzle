@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../game/game_controller.dart';
 import '../../l10n/l10n.dart';
 import '../../services/audio_service.dart';
+import '../../services/notification_service.dart';
 import '../theme.dart';
 import '../widgets/block_tile.dart';
 import '../widgets/common.dart';
@@ -29,6 +30,8 @@ class _CelebrationScreenState extends State<CelebrationScreen> {
     super.initState();
     AudioService.instance.play(Sfx.celebrate);
     AudioService.instance.haptic(true);
+    // Today is done: next reminder tomorrow.
+    NotificationService.instance.reschedule();
   }
 
   void _toReward() {
@@ -222,7 +225,29 @@ class _CelebrationScreenState extends State<CelebrationScreen> {
               ),
             ],
           ],
-        ),
+        ),        if (g.lastStreakCoins > 0) ...[
+          const SizedBox(height: 16),
+          Entrance(
+            delay: const Duration(milliseconds: 450),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFFFF9F43), Color(0xFFFF6B6B)]),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: const [BoxShadow(color: Color(0x66FF9F43), blurRadius: 16)],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('🔥', style: TextStyle(fontSize: 22)),
+                  const SizedBox(width: 8),
+                  Text('${tr('streakDays', {'n': g.lastStreak ?? 0})} • ${tr('streakBonus')} +${g.lastStreakCoins}',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 30),
         Entrance(
           delay: const Duration(milliseconds: 500),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../game/game_controller.dart';
 import '../../game/level_config.dart';
+import '../../game/progression.dart';
 import '../../l10n/l10n.dart';
 import '../../services/audio_service.dart';
 import '../../services/storage.dart';
@@ -65,6 +66,8 @@ class _DailyScreenState extends State<DailyScreen> {
       trailing: StatPill(icon: Icons.star_rounded, label: '${store.dailyDone.length}'),
       children: [
         const SizedBox(height: 4),
+        const _StreakCard(),
+        const SizedBox(height: 14),
         _calendarCard(context, store),
         const SizedBox(height: 16),
         AnimatedSwitcher(
@@ -341,4 +344,107 @@ class _Chip extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// 7-day streak reward track (unlocks at level 10).
+class _StreakCard extends StatelessWidget {
+  const _StreakCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Storage.instance;
+    if (s.unlockedLevel < Milestones.streak) {
+      return GlassCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            const Icon(Icons.lock_rounded, color: AppColors.textDim),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(tr('streakLocked', {'n': Milestones.streak}),
+                  style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+      );
+    }
+    final streak = s.streak;
+    final doneToday = s.isDailyDone(DateTime.now());
+    // Position in the 7-day cycle of the *next* reward to earn.
+    final nextDay = streak % StreakRewards.coins.length + (doneToday ? 0 : 1);
+    final current = doneToday ? (streak - 1) % 7 + 1 : nextDay;
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Text('🔥', style: TextStyle(fontSize: 24)),
+              const SizedBox(width: 6),
+              Text(tr('streakDays', {'n': streak}),
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+              const Spacer(),
+              Text(tr('streakRewards'),
+                  style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w800, fontSize: 13)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (var d = 1; d <= 7; d++)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: _StreakDay(
+                      day: d,
+                      coins: StreakRewards.coins[d - 1],
+                      bonus: StreakRewards.boosters[d - 1] > 0,
+                      done: d < current || (doneToday && d == current),
+                      next: !doneToday && d == current,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StreakDay extends StatelessWidget {
+  const _StreakDay({required this.day, required this.coins, required this.bonus, required this.done, required this.next});
+  final int day;
+  final int coins;
+  final bool bonus;
+  final bool done;
+  final bool next;
+
+  @override
+  Widget build(BuildContext context) {
+    final box = Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: done ? const Color(0x553DDC97) : (next ? const Color(0x44FFC94A) : const Color(0x14FFFFFF)),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: next ? AppColors.accent : (done ? AppColors.good : Colors.transparent), width: 1.5),
+      ),
+      child: Column(
+        children: [
+          Text(tr('dayN', {'n': day}),
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: const TextStyle(color: AppColors.textDim, fontSize: 9.5, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Icon(
+            done ? Icons.check_circle_rounded : (bonus || day == 7 ? Icons.card_giftcard_rounded : Icons.monetization_on_rounded),
+            size: 18,
+            color: done ? AppColors.good : (day == 7 ? const Color(0xFFFF7AD9) : AppColors.accent),
+          ),
+          Text('$coins', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+        ],
+      ),
+    );
+    return next ? Pulse(amount: 0.05, child: box) : box;
+  }
 }

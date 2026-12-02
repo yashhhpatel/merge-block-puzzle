@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../config.dart';
 import '../../game/game_controller.dart';
+import '../../game/level_config.dart';
 import '../../l10n/l10n.dart';
 import '../../services/ads_service.dart';
 import '../../services/audio_service.dart';
@@ -33,12 +34,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     g.addListener(_onChange);
-    if (!Storage.instance.seenTutorial) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        Storage.instance.seenTutorial = true;
-        showPopDialog(context, const HowToPlayDialog());
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _introduceMechanics());
   }
 
   @override
@@ -51,7 +47,35 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) g.saveNow();
+    if (state == AppLifecycleState.paused) {
+      g.saveNow();
+      g.paused = true;
+    } else if (state == AppLifecycleState.resumed && !_dialogOpen) {
+      g.paused = false;
+    }
+  }
+
+  bool _dialogOpen = false;
+
+  /// Shows a dialog with the Time Attack clock paused.
+  Future<T?> _dialog<T>(Widget child, {bool dismissible = true}) async {
+    _dialogOpen = true;
+    g.paused = true;
+    final r = await showPopDialog<T>(context, child, dismissible: dismissible);
+    _dialogOpen = false;
+    g.paused = false;
+    return r;
+  }
+
+  /// First time a level contains a new kind of block, explain it.
+  Future<void> _introduceMechanics() async {
+    for (final m in g.config.mechanics) {
+      if (!mounted) return;
+      if (Storage.instance.seenMechanic(m.name)) continue;
+      Storage.instance.markMechanicSeen(m.name);
+      AudioService.instance.play(Sfx.star, volume: 0.6);
+      await _dialog(MechanicIntroDialog(mechanic: m));
+    }
   }
 
   void _swap(GameController next) {
@@ -64,7 +88,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     });
     g.addListener(_onChange);
     g.saveNow();
-    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      old.dispose();
+      _introduceMechanics();
+    });
   }
 
   void _onChange() {
@@ -77,8 +104,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     } else if (g.phase == GamePhase.gameOver) {
       Future.delayed(const Duration(milliseconds: 500), () {
         if (!mounted) return;
-        showPopDialog(
-          context,
+        if (g.isScoreMode) setState(() => _confetti = g.newBest || g.timeUp);
+        _dialog(
           GameOverDialog(
             game: g,
             onRevive: g.revive,
@@ -105,20 +132,27 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       return;
     }
     setState(() => _confetti = true);
-    await showPopDialog(context, LevelCompleteDialog(game: g, onNext: _nextLevel), dismissible: false);
+    await _dialog(LevelCompleteDialog(game: g, onNext: _nextLevel), dismissible: false);
   }
 
   void _nextLevel() => _swap(GameController.start(g.level + 1, score: g.score));
-  void _restart() => _swap(g.isDaily ? GameController.daily(g.dailyDate!) : GameController.start(g.level));
+
+  void _restart() => _swap(switch (g.mode) {
+        GameMode.daily => GameController.daily(g.dailyDate!),
+        GameMode.endless => GameController.endless(),
+        GameMode.timeAttack => GameController.timeAttack(),
+        GameMode.level => GameController.start(g.level),
+      });
 
   void _pause() {
-    showPopDialog(
-      context,
+    _dialog(
       PauseDialog(
         onRestart: _restart,
         onHome: () => Navigator.pop(context),
         onSettings: () async {
+          g.paused = true;
           await Navigator.of(context).push(slideRoute(const SettingsScreen()));
+          g.paused = false;
           if (mounted) setState(() {});
         },
       ),
@@ -126,7 +160,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _offerBooster(Booster b) async {
-    final earned = await showPopDialog<bool>(context, BoosterAdDialog(booster: b));
+    final earned = await _dialog<bool>(BoosterAdDialog(booster: b));
     if (earned != true || !mounted) return;
     g.addBoosters(b, AppConfig.boostersPerAd);
     AudioService.instance.play(Sfx.coin);
@@ -147,7 +181,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void _onSmash() {
     if (!g.toggleHammer()) _offerBooster(Booster.smash);
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -186,6 +219,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   Widget _topBar() {
+    final pill = switch (g.mode) {
+      GameMode.daily => StatPill(
+          icon: Icons.calendar_month_rounded,
+          iconColor: const Color(0xFFFF7AD9),
+          label: MaterialLocalizations.of(context).formatShortMonthDay(g.dailyDate!),
+        ),
+      _ => StatPill(icon: Icons.emoji_events_rounded, label: formatScore(g.best)),
+    };
     return Row(
       children: [
         PuffyButton(
@@ -198,19 +239,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           child: const Icon(Icons.pause_rounded, size: 28),
         ),
         const SizedBox(width: 10),
-        if (g.isDaily)
-          StatPill(
-            icon: Icons.calendar_month_rounded,
-            iconColor: const Color(0xFFFF7AD9),
-            label: MaterialLocalizations.of(context).formatShortMonthDay(g.dailyDate!),
-          )
-        else
-          StatPill(icon: Icons.emoji_events_rounded, label: formatScore(g.best)),
+        pill,
         const Spacer(),
         StatPill(icon: Icons.monetization_on_rounded, label: '${g.coins}'),
       ],
     );
   }
+
+  String get _title => switch (g.mode) {
+        GameMode.daily => tr('dailyChallenge'),
+        GameMode.endless => tr('endless'),
+        GameMode.timeAttack => tr('timeAttack'),
+        GameMode.level => '${tr('level')} ${g.level}',
+      };
 
   Widget _scoreAndGoal() {
     return Row(
@@ -219,11 +260,21 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                (g.isDaily ? tr('dailyChallenge') : '${tr('level')} ${g.level}').toUpperCase(),
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    color: AppColors.accent, fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1.2),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      _title.toUpperCase(),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: AppColors.accent, fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1.2),
+                    ),
+                  ),
+                  if (g.config.gravityFlip) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.vertical_align_bottom_rounded, color: Color(0xFF6FC3FF), size: 18),
+                  ],
+                ],
               ),
               TweenAnimationBuilder<int>(
                 tween: IntTween(end: g.score),
@@ -236,54 +287,92 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
-        Container(
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-          decoration: BoxDecoration(
-            color: const Color(0x33000000),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.panelBorder),
-          ),
-          child: Row(
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(tr('goal').toUpperCase(),
-                      style: const TextStyle(
-                          color: AppColors.textDim, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    width: 70,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(end: g.goalProgress),
-                        duration: const Duration(milliseconds: 500),
-                        curve: Curves.easeOutCubic,
-                        builder: (_, v, _) => LinearProgressIndicator(
-                          value: v,
-                          minHeight: 8,
-                          backgroundColor: Colors.white12,
-                          color: Color.lerp(AppColors.accent, AppColors.good, v),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 10),
-              Pulse(
-                enabled: g.goalProgress >= 0.85,
-                amount: 0.08,
-                child: TilePaint(exp: g.config.goalExp, size: 50, glow: g.goalProgress >= 0.85),
-              ),
-            ],
-          ),
-        ),
+        _goalBox(),
       ],
     );
   }
 
+  Widget _goalBox() {
+    final Widget label;
+    final double progress;
+    final Color barColor;
+    final Widget icon;
+    switch (g.mode) {
+      case GameMode.timeAttack:
+        final secs = g.timeLeft.ceil();
+        label = Text('${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
+            style: TextStyle(
+              color: secs <= 10 ? AppColors.danger : Colors.white,
+              fontWeight: FontWeight.w900,
+              fontSize: 18,
+            ));
+        progress = (g.timeLeft / g.config.timeLimit).clamp(0.0, 1.0);
+        barColor = Color.lerp(AppColors.danger, AppColors.good, progress)!;
+        icon = Pulse(
+          enabled: secs <= 10,
+          amount: 0.12,
+          child: const Icon(Icons.timer_rounded, color: AppColors.accent, size: 46),
+        );
+      case GameMode.endless:
+        label = Text(tr('best').toUpperCase(),
+            style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w900, letterSpacing: 1.5));
+        progress = g.best == 0 ? 0 : (g.score / g.best).clamp(0.0, 1.0);
+        barColor = AppColors.accent;
+        icon = const Icon(Icons.all_inclusive_rounded, color: Color(0xFF6FC3FF), size: 46);
+      case GameMode.level || GameMode.daily:
+        label = Text((g.config.isBoss ? 'BOSS' : tr('goal')).toUpperCase(),
+            style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w900, letterSpacing: 1.5));
+        progress = g.goalProgress;
+        barColor = g.config.isBoss
+            ? Color.lerp(AppColors.danger, AppColors.good, progress)!
+            : Color.lerp(AppColors.accent, AppColors.good, progress)!;
+        icon = g.config.isBoss
+            ? const Text('👾', style: TextStyle(fontSize: 38))
+            : Pulse(
+                enabled: progress >= 0.85,
+                amount: 0.08,
+                child: TilePaint(exp: g.config.goalExp, size: 50, glow: progress >= 0.85),
+              );
+    }
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: const Color(0x33000000),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.panelBorder),
+      ),
+      child: Row(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              label,
+              const SizedBox(height: 6),
+              SizedBox(
+                width: 70,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: progress),
+                    duration: const Duration(milliseconds: 400),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 8,
+                      backgroundColor: Colors.white12,
+                      color: barColor,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 10),
+          SizedBox(width: 50, height: 50, child: Center(child: icon)),
+        ],
+      ),
+    );
+  }
   Widget _boardPanel() {
     return Shake(
       tick: g.shakeTick,
@@ -324,6 +413,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Widget _nextRow() {
     return Row(
       children: [
+        if (g.config.gravityFlip)
+          const Icon(Icons.arrow_downward_rounded, color: AppColors.textDim, size: 18),
         Text(tr('next').toUpperCase(),
             style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
         const SizedBox(width: 10),
@@ -334,9 +425,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               duration: Duration(milliseconds: 250 + i * 40),
               transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
               child: Opacity(
-                key: ValueKey('${g.nextRow[i]}-$i-${g.moves ~/ g.config.riseEvery}'),
+                key: ValueKey('${g.nextRow[i].exp}-$i-${g.moves ~/ g.config.riseEvery}'),
                 opacity: 0.85,
-                child: TilePaint(exp: g.nextRow[i], size: 28),
+                child: TilePaint(
+                  exp: g.nextRow[i].exp,
+                  size: 28,
+                  ice: g.nextRow[i].ice,
+                  bomb: g.nextRow[i].bomb,
+                  wild: g.nextRow[i].wild,
+                ),
               ),
             ),
           ),

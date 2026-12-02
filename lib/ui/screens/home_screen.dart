@@ -13,10 +13,15 @@ import '../widgets/banner_slot.dart';
 import '../widgets/block_tile.dart';
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
+import '../../game/level_config.dart';
+import '../../game/progression.dart';
+import 'achievements_screen.dart';
 import 'daily_screen.dart';
 import 'game_screen.dart';
 import 'levels_screen.dart';
+import 'modes_screen.dart';
 import 'settings_screen.dart';
+import 'shop_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.showLaunchAd = false});
@@ -184,16 +189,70 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             Expanded(
                               child: PuffyButton(
                                 height: 52,
-                                color: const Color(0xFFB07CFF),
-                                shade: const Color(0xFF7A4BD6),
-                                onTap: _showStats,
-                                child: _IconLabel(Icons.bar_chart_rounded, tr('stats')),
+                                color: const Color(0xFF5FE0D0),
+                                shade: const Color(0xFF14A99A),
+                                onTap: () => _push(const ModesScreen()),
+                                child: _IconLabel(
+                                  s.unlockedLevel >= Milestones.modes ? Icons.all_inclusive_rounded : Icons.lock_rounded,
+                                  tr('modes'),
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 12),
+                      Entrance(
+                        delay: d(),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: PuffyButton(
+                                height: 50,
+                                color: const Color(0xFFFFB36B),
+                                shade: const Color(0xFFD07A2A),
+                                onTap: () => _push(const ShopScreen()),
+                                child: _IconLabel(Icons.storefront_rounded, tr('shop')),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  PuffyButton(
+                                    height: 50,
+                                    color: const Color(0xFFB07CFF),
+                                    shade: const Color(0xFF7A4BD6),
+                                    onTap: () => _push(const AchievementsScreen()),
+                                    child: _IconLabel(Icons.emoji_events_rounded, tr('achievements')),
+                                  ),
+                                  if (Achievements.claimable(s) > 0)
+                                    PositionedDirectional(
+                                      top: -6,
+                                      end: -4,
+                                      child: Pulse(
+                                        amount: 0.15,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.danger,
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: Colors.white, width: 2),
+                                          ),
+                                          child: Text('${Achievements.claimable(s)}',
+                                              style: const TextStyle(
+                                                  color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                     ],
                   ),
                 ),
@@ -226,47 +285,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   child: TilePaint(exp: exps[i], size: i == 2 ? 80 : 60, glow: i == 2),
                 ),
               ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showStats() {
-    Widget row(String k, String v) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(children: [
-            Expanded(
-              child: Text(k,
-                  style: const TextStyle(color: AppColors.textDim, fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
-            Text(v, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-          ]),
-        );
-    showPopDialog(
-      context,
-      GlassCard(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(tr('stats').toUpperCase(),
-                style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 12),
-            row(tr('bestScore'), formatScore(s.bestScore)),
-            row(tr('highestBlock'), s.highestTileExp == 0 ? '-' : formatValue(s.highestTileExp)),
-            row(tr('levelsCleared'), '${s.unlockedLevel - 1}'),
-            row(tr('stars'), '${s.totalStars}'),
-            row(tr('challengesDone'), '${s.dailyDone.length}'),
-            row(tr('totalMerges'), formatScore(s.totalMerges)),
-            row(tr('gamesPlayed'), '${s.gamesPlayed}'),
-            const SizedBox(height: 16),
-            PuffyButton(
-              width: double.infinity,
-              color: AppColors.good,
-              shade: const Color(0xFF1E9E66),
-              onTap: () => Navigator.pop(context),
-              child: Text(tr('close').toUpperCase()),
-            ),
           ],
         ),
       ),

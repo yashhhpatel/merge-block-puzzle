@@ -2,37 +2,54 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../game/cosmetics.dart';
 import '../../services/audio_service.dart';
 import '../theme.dart';
 
-/// Full-screen dusk gradient with slowly drifting soft orbs.
+/// Full-screen themed gradient with soft glows and ambient particles
+/// (orbs, bubbles, petals, fireflies or stars depending on the theme).
 class GameBackground extends StatefulWidget {
-  const GameBackground({super.key, required this.child});
+  const GameBackground({super.key, required this.child, this.theme});
   final Widget child;
+
+  /// Overrides the equipped theme (shop previews).
+  final ThemeDef? theme;
 
   @override
   State<GameBackground> createState() => _GameBackgroundState();
 }
 
-class _GameBackgroundState extends State<GameBackground>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 24))..repeat();
+class _GameBackgroundState extends State<GameBackground> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(seconds: 24))..repeat();
+    Cosmetics.instance.addListener(_onTheme);
+  }
+
+  void _onTheme() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    Cosmetics.instance.removeListener(_onTheme);
     _c.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
+    final theme = widget.theme ?? Cosmetics.instance.theme;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 600),
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [AppColors.bgTop, AppColors.bgMid, AppColors.bgBottom],
+          colors: theme.colors,
         ),
       ),
       child: Stack(
@@ -41,7 +58,7 @@ class _GameBackgroundState extends State<GameBackground>
           RepaintBoundary(
             child: AnimatedBuilder(
               animation: _c,
-              builder: (_, _) => CustomPaint(painter: _OrbPainter(_c.value)),
+              builder: (_, _) => CustomPaint(painter: AmbientPainter(_c.value, theme)),
             ),
           ),
           widget.child,
@@ -51,26 +68,20 @@ class _GameBackgroundState extends State<GameBackground>
   }
 }
 
-class _OrbPainter extends CustomPainter {
-  _OrbPainter(this.t);
+class AmbientPainter extends CustomPainter {
+  AmbientPainter(this.t, this.theme);
   final double t;
+  final ThemeDef theme;
 
-  static const _orbs = [
-    (0.15, 0.2, 0.35, Color(0x22FF7AD9)),
-    (0.85, 0.35, 0.3, Color(0x226FC3FF)),
-    (0.3, 0.8, 0.4, Color(0x1A52E5A0)),
-    (0.75, 0.9, 0.3, Color(0x1AFFD36B)),
-  ];
+  static const _spots = [(0.15, 0.2, 0.35), (0.85, 0.35, 0.3), (0.3, 0.8, 0.4), (0.75, 0.9, 0.3)];
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (var i = 0; i < _orbs.length; i++) {
-      final (x, y, r, color) = _orbs[i];
-      final a = 2 * pi * (t + i / _orbs.length);
-      final center = Offset(
-        size.width * (x + 0.05 * sin(a)),
-        size.height * (y + 0.03 * cos(a)),
-      );
+    for (var i = 0; i < _spots.length; i++) {
+      final (x, y, r) = _spots[i];
+      final color = theme.glow[i % theme.glow.length];
+      final a = 2 * pi * (t + i / _spots.length);
+      final center = Offset(size.width * (x + 0.05 * sin(a)), size.height * (y + 0.03 * cos(a)));
       final radius = size.width * r;
       canvas.drawCircle(
         center,
@@ -80,12 +91,62 @@ class _OrbPainter extends CustomPainter {
               .createShader(Rect.fromCircle(center: center, radius: radius)),
       );
     }
+    if (theme.particles == Particles.orbs) return;
+
+    final rng = Random(7);
+    final p = Paint();
+    for (var i = 0; i < 26; i++) {
+      final seedX = rng.nextDouble(), seedY = rng.nextDouble(), speed = 0.5 + rng.nextDouble();
+      final phase = rng.nextDouble();
+      final k = (t * speed + phase) % 1.0;
+      switch (theme.particles) {
+        case Particles.bubbles:
+          final x = size.width * (seedX + 0.02 * sin((k + phase) * 12));
+          final y = size.height * (1.05 - k * 1.1);
+          final r = 3 + seedY * 7;
+          p
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4
+            ..color = Colors.white.withAlpha((70 * (1 - k)).round() + 20);
+          canvas.drawCircle(Offset(x, y), r, p);
+        case Particles.petals:
+          final x = size.width * ((seedX + k * 0.3) % 1.0);
+          final y = size.height * (k * 1.1 - 0.05);
+          canvas.save();
+          canvas.translate(x, y);
+          canvas.rotate((k + phase) * 6);
+          p
+            ..style = PaintingStyle.fill
+            ..color = const Color(0xFFFFC1DA).withAlpha(140);
+          canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 9 + seedY * 5, height: 5 + seedY * 3), p);
+          canvas.restore();
+        case Particles.fireflies:
+          final x = size.width * (seedX + 0.04 * sin((k + phase) * 2 * pi));
+          final y = size.height * (seedY + 0.03 * cos((k * 2 + phase) * 2 * pi));
+          final glow = (0.5 + 0.5 * sin((k * 3 + phase) * 2 * pi));
+          p
+            ..style = PaintingStyle.fill
+            ..color = const Color(0xFFFFF59D).withAlpha((200 * glow).round())
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+          canvas.drawCircle(Offset(x, y), 2.2 + glow * 1.5, p);
+          p.maskFilter = null;
+        case Particles.stars:
+          final x = size.width * seedX;
+          final y = size.height * seedY;
+          final tw = 0.4 + 0.6 * (0.5 + 0.5 * sin((t * speed * 6 + phase) * 2 * pi));
+          p
+            ..style = PaintingStyle.fill
+            ..color = Colors.white.withAlpha((220 * tw).round());
+          canvas.drawCircle(Offset(x, y), 0.8 + seedY * 1.6, p);
+        case Particles.orbs:
+          break;
+      }
+    }
   }
 
   @override
-  bool shouldRepaint(_OrbPainter old) => old.t != t;
+  bool shouldRepaint(AmbientPainter old) => old.t != t || old.theme != theme;
 }
-
 /// Chunky, pressable 3D button.
 class PuffyButton extends StatefulWidget {
   const PuffyButton({

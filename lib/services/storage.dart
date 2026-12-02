@@ -66,6 +66,71 @@ class Storage {
   void markDailyDone(DateTime d) =>
       _p.setStringList('dailyDone', (dailyDone..add(dayKey(d))).toList());
 
+  /// Consecutive real days on which that day's challenge was completed.
+  int get streak {
+    final last = _p.getString('streakLast');
+    if (last == null) return 0;
+    final today = dayKey(DateTime.now());
+    final yesterday = dayKey(DateTime.now().subtract(const Duration(days: 1)));
+    return (last == today || last == yesterday) ? _p.getInt('streak') ?? 0 : 0;
+  }
+
+  int get bestStreak => _p.getInt('bestStreak') ?? 0;
+
+  /// Call when *today's* challenge is completed. Returns the new streak, or
+  /// null if today was already counted.
+  int? registerStreakDay() {
+    final today = dayKey(DateTime.now());
+    if (_p.getString('streakLast') == today) return null;
+    final next = streak + 1;
+    _p.setInt('streak', next);
+    _p.setString('streakLast', today);
+    if (next > bestStreak) _p.setInt('bestStreak', next);
+    return next;
+  }
+
+  // --------------------------------------------------------------- stats --
+
+  int stat(String key) => _p.getInt('stat_$key') ?? 0;
+  void addStat(String key, int n) => _p.setInt('stat_$key', stat(key) + n);
+  void maxStat(String key, int v) {
+    if (v > stat(key)) _p.setInt('stat_$key', v);
+  }
+
+  int claimedTier(String achievement) => _p.getInt('ach_$achievement') ?? 0;
+  void setClaimedTier(String achievement, int tier) => _p.setInt('ach_$achievement', tier);
+
+  // ----------------------------------------------------------- cosmetics --
+
+  Set<String> get ownedSkins => {'classic', ...?_p.getStringList('skins')};
+  void addSkin(String id) => _p.setStringList('skins', (ownedSkins..add(id)).toList());
+  String get skin => _p.getString('skin') ?? 'classic';
+  set skin(String v) => _p.setString('skin', v);
+
+  Set<String> get ownedThemes => {'dusk', ...?_p.getStringList('themes')};
+  void addTheme(String id) => _p.setStringList('themes', (ownedThemes..add(id)).toList());
+  String get theme => _p.getString('theme') ?? 'dusk';
+  set theme(String v) => _p.setString('theme', v);
+
+  // ---------------------------------------------------------- onboarding --
+
+  bool get seenOnboarding => _p.getBool('onboarding') ?? false;
+  set seenOnboarding(bool v) => _p.setBool('onboarding', v);
+
+  bool seenMechanic(String m) => _p.getBool('mech_$m') ?? false;
+  void markMechanicSeen(String m) => _p.setBool('mech_$m', true);
+
+  // ------------------------------------------------------------ reminder --
+
+  bool get reminderOn => _p.getBool('reminderOn') ?? false;
+  set reminderOn(bool v) => _p.setBool('reminderOn', v);
+  int get reminderHour => _p.getInt('reminderH') ?? 19;
+  int get reminderMinute => _p.getInt('reminderM') ?? 0;
+  void setReminderTime(int h, int m) {
+    _p.setInt('reminderH', h);
+    _p.setInt('reminderM', m);
+  }
+
   // ------------------------------------------------------------ settings --
 
   bool get music => _p.getBool('music') ?? true;

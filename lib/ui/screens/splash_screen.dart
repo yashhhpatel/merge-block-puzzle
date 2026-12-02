@@ -8,11 +8,14 @@ import '../../l10n/l10n.dart';
 import '../../services/ads_service.dart';
 import '../../services/audio_service.dart';
 import '../../services/billing_service.dart';
+import '../../services/notification_service.dart';
+import '../../services/storage.dart';
 import '../theme.dart';
 import '../widgets/block_tile.dart';
 import '../widgets/common.dart';
 import '../widgets/fx.dart';
 import 'home_screen.dart';
+import 'onboarding_screen.dart';
 
 /// Branded launch screen: animated icon with a loading bar underneath while
 /// audio, ads and billing start up. Shown for ~2.6 s, then the home screen
@@ -45,10 +48,15 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       AudioService.instance.init(),
       AdsService.instance.init(),
       BillingService.instance.init(),
+      NotificationService.instance.init(),
     ]).timeout(const Duration(seconds: 8), onTimeout: () => const []);
     await Future.wait([Future.delayed(SplashScreen.minDuration), services]);
     if (!mounted) return;
-    await Navigator.of(context).pushReplacement(fadeRoute(const HomeScreen(showLaunchAd: true)));
+    // First launch: how-to-play pages before the home screen (no launch ad).
+    final next = Storage.instance.seenOnboarding
+        ? const HomeScreen(showLaunchAd: true)
+        : const OnboardingScreen();
+    await Navigator.of(context).pushReplacement(fadeRoute(next));
   }
 
   @override

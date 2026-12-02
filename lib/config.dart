@@ -4,9 +4,15 @@ class AppConfig {
   AppConfig._();
 
   static const String appName = 'Merge Block Puzzle';
-  static const String version = '1.1.0';
+  static const String version = '1.2.0';
 
   static const String supportEmail = 'anjalisasani4611@gmail.com';
+
+  static const String packageName = 'com.mergeblock.merge_block_puzzle';
+  static const String playStoreUrl = 'https://play.google.com/store/apps/details?id=$packageName';
+
+  /// Coins for watching a rewarded video in the shop.
+  static const int coinsPerAd = 50;
 
   /// Leave empty until the hosted policy URL is available; the Privacy
   /// Policy page shows a "coming soon" state meanwhile.
