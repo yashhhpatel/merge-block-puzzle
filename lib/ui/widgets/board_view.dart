@@ -5,6 +5,7 @@ import '../../game/models.dart';
 import '../../services/audio_service.dart';
 import '../theme.dart';
 import 'block_tile.dart';
+import 'fx.dart';
 
 /// Interactive board. Drag the top block of a column onto another column,
 /// or tap a column to pick its top block and tap a destination.
@@ -144,6 +145,16 @@ class _BoardViewState extends State<BoardView> {
                     from: cellOrigin(gh.fromC, gh.fromR),
                     to: cellOrigin(gh.toC, gh.toR),
                     size: tile,
+                  ),
+                // Spark bursts where blocks merged or were smashed.
+                for (final gh in {for (final gh in g.ghosts) '${gh.toC}:${gh.toR}': gh}.values)
+                  Positioned(
+                    key: ValueKey('burst${gh.key}'),
+                    left: cellOrigin(gh.toC, gh.toR).dx - tile * 0.6,
+                    top: cellOrigin(gh.toC, gh.toR).dy - tile * 0.6,
+                    width: tile * 2.2,
+                    height: tile * 2.2,
+                    child: ParticleBurst(color: tileColors(gh.exp + 1).$1, size: tile * 2.2, seed: gh.key),
                   ),
                 // Score and combo popups.
                 for (final t in g.texts)

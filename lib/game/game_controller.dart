@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/l10n.dart';
 import '../services/audio_service.dart';
 import '../services/storage.dart';
 import 'board_logic.dart';
@@ -10,6 +11,8 @@ import 'level_config.dart';
 import 'models.dart';
 
 enum GamePhase { playing, levelComplete, gameOver }
+
+enum Booster { undo, smash }
 
 class _Snapshot {
   _Snapshot(this.board, this.score, this.movesUntilRise, this.nextRow);
@@ -21,8 +24,8 @@ class _Snapshot {
 
 /// Owns all game state and sequences the animated steps of each turn.
 class GameController extends ChangeNotifier {
-  GameController._(this.level, this.board, this.score, this.movesUntilRise, this._nextId) {
-    config = LevelConfig.forLevel(level);
+  GameController._(this.config, this.board, this.score, this.movesUntilRise, this._nextId,
+      {this.dailyDate}) {
     nextRow = BoardLogic.generateRow(board, _rng, config.spawnLo, config.spawnHi);
   }
 
@@ -30,15 +33,27 @@ class GameController extends ChangeNotifier {
     var id = 1;
     final cfg = LevelConfig.forLevel(level);
     final board = cfg.buildBoard(() => id++);
-    return GameController._(level, board, score, cfg.riseEvery, id);
+    return GameController._(cfg, board, score, cfg.riseEvery, id);
+  }
+
+  factory GameController.daily(DateTime date) {
+    var id = 1;
+    final cfg = LevelConfig.daily(date);
+    final board = cfg.buildBoard(() => id++);
+    return GameController._(cfg, board, 0, cfg.riseEvery, id,
+        dailyDate: DateTime(date.year, date.month, date.day));
   }
 
   static GameController? fromSave(Map<String, dynamic>? s) {
     if (s == null) return null;
     try {
+      final board = Board.fromJson(Map<String, dynamic>.from(s['board'] as Map));
+      for (final c in board.cells) {
+        c.tile.risen = true;
+      }
       final c = GameController._(
-        s['level'] as int,
-        Board.fromJson(Map<String, dynamic>.from(s['board'] as Map)),
+        LevelConfig.forLevel(s['level'] as int),
+        board,
         s['score'] as int,
         s['rise'] as int,
         s['nextId'] as int,
@@ -50,13 +65,11 @@ class GameController extends ChangeNotifier {
     }
   }
 
-  static const int undoCost = 60;
-  static const int hammerCost = 90;
   static const int reviveCost = 150;
 
   final Random _rng = Random();
-  int level;
-  late LevelConfig config;
+  final LevelConfig config;
+  final DateTime? dailyDate;
   Board board;
   int score;
   int movesUntilRise;
@@ -71,6 +84,12 @@ class GameController extends ChangeNotifier {
   int lastStars = 0;
   int lastCoins = 0;
 
+  /// Bonus booster granted by a Daily Challenge win.
+  Booster? lastBoosterReward;
+
+  /// Incremented on big combos so the UI can shake the board.
+  int shakeTick = 0;
+
   final List<MergeGhost> ghosts = [];
   final List<FloatingText> texts = [];
   int _fxKey = 0;
@@ -80,10 +99,23 @@ class GameController extends ChangeNotifier {
   Storage get _store => Storage.instance;
   AudioService get _audio => AudioService.instance;
 
+  bool get isDaily => dailyDate != null;
+  int get level => config.level;
   int get coins => _store.coins;
   int get best => max(_store.bestScore, score);
-  bool get canUndo => _undo != null && !busy && phase == GamePhase.playing;
+  bool get hasUndoStep => _undo != null && !busy && phase == GamePhase.playing;
   double get goalProgress => (board.maxExp / config.goalExp).clamp(0.0, 1.0);
+
+  int boosterCount(Booster b) => b == Booster.undo ? _store.undoCount : _store.smashCount;
+
+  void addBoosters(Booster b, int n) {
+    if (b == Booster.undo) {
+      _store.undoCount = _store.undoCount + n;
+    } else {
+      _store.smashCount = _store.smashCount + n;
+    }
+    _notify();
+  }
 
   int _id() => _nextId++;
 
@@ -99,6 +131,12 @@ class GameController extends ChangeNotifier {
 
   Future<void> _wait(int ms) => Future.delayed(Duration(milliseconds: ms));
 
+  void _clearRisen() {
+    for (final cell in board.cells) {
+      cell.tile.risen = false;
+    }
+  }
+
   // ------------------------------------------------------------- actions --
 
   bool canMove(int from, int to) =>
@@ -109,9 +147,7 @@ class GameController extends ChangeNotifier {
     busy = true;
     hammerMode = false;
     _undo = _Snapshot(board.copy(), score, movesUntilRise, List.of(nextRow));
-    for (final cell in board.cells) {
-      cell.tile.risen = false;
-    }
+    _clearRisen();
     final tile = BoardLogic.move(board, from, to);
     moves++;
     _audio.play(Sfx.drop);
@@ -136,12 +172,13 @@ class GameController extends ChangeNotifier {
       _gameOver();
       return;
     }
+    _clearRisen();
     BoardLogic.rise(board, nextRow, _id);
     movesUntilRise = config.riseEvery;
     nextRow = BoardLogic.generateRow(board, _rng, config.spawnLo, config.spawnHi);
     _audio.play(Sfx.rise, volume: 0.6);
     _notify();
-    await _wait(260);
+    await _wait(280);
     await _resolve(const {});
     _checkGoal();
   }
@@ -179,20 +216,23 @@ class GameController extends ChangeNotifier {
         if (m.target.exp > _store.highestTileExp) _store.highestTileExp = m.target.exp;
       }
       score += gained;
-      if (score > _store.bestScore) _store.bestScore = score;
+      if (!isDaily && score > _store.bestScore) _store.bestScore = score;
       f = {for (final m in results) m.target.id};
       _audio.playMerge(chain);
       _audio.haptic(chain > 1);
       if (chain >= 2) {
-        const words = ['', '', 'Nice!', 'Great!', 'Amazing!', 'Unstoppable!'];
+        const words = ['', '', 'nice', 'great', 'amazing', 'unstoppable'];
         texts.add(FloatingText(
           key: _fxKey++,
-          text: words[min(chain, words.length - 1)],
+          text: tr(words[min(chain, words.length - 1)]),
           c: (board.cols - 1) / 2,
           r: board.rows * 0.62,
           big: true,
         ));
-        if (chain == 3) _audio.play(Sfx.combo, volume: 0.6);
+        if (chain >= 3) {
+          shakeTick++;
+          _audio.play(Sfx.combo, volume: 0.6);
+        }
       }
       _notify();
       _scheduleFxCleanup();
@@ -203,7 +243,7 @@ class GameController extends ChangeNotifier {
   void _scheduleFxCleanup() {
     final ghostKeys = ghosts.map((g) => g.key).toSet();
     final textKeys = texts.map((t) => t.key).toSet();
-    Timer(const Duration(milliseconds: 260), () {
+    Timer(const Duration(milliseconds: 520), () {
       ghosts.removeWhere((g) => ghostKeys.contains(g.key));
       _notify();
     });
@@ -220,12 +260,24 @@ class GameController extends ChangeNotifier {
     lastStars = config.starsFor(board);
     lastCoins = config.coinsFor(lastStars);
     _store.coins = _store.coins + lastCoins;
-    _store.setStars(level, lastStars);
-    if (level + 1 > _store.unlockedLevel) _store.unlockedLevel = level + 1;
+    if (isDaily) {
+      final first = !_store.isDailyDone(dailyDate!);
+      _store.markDailyDone(dailyDate!);
+      if (first) {
+        lastBoosterReward = Booster.values[_rng.nextInt(Booster.values.length)];
+        addBoosters(lastBoosterReward!, 1);
+      } else {
+        // Replays still feel good but pay less.
+        _store.coins = _store.coins - lastCoins + lastCoins ~/ 4;
+        lastCoins ~/= 4;
+      }
+    } else {
+      _store.setStars(level, lastStars);
+      if (level + 1 > _store.unlockedLevel) _store.unlockedLevel = level + 1;
+      _store.savedGame = null;
+    }
     _undo = null;
-    _audio.play(Sfx.level);
     _audio.haptic(true);
-    _store.savedGame = null;
     _notify();
     return true;
   }
@@ -236,54 +288,50 @@ class GameController extends ChangeNotifier {
     _store.gamesPlayed = _store.gamesPlayed + 1;
     _audio.play(Sfx.over);
     _audio.haptic(true);
-    _store.savedGame = null;
+    if (!isDaily) _store.savedGame = null;
     _notify();
   }
 
   // ------------------------------------------------------------ boosters --
 
-  bool spend(int cost) {
-    if (_store.coins < cost) return false;
-    _store.coins = _store.coins - cost;
-    return true;
-  }
-
+  /// Returns false when the player has no Undo boosters left.
   bool undo() {
+    if (_store.undoCount <= 0) return false;
     final u = _undo;
-    if (u == null || busy || phase != GamePhase.playing) return false;
-    if (!spend(undoCost)) return false;
+    if (u == null || busy || phase != GamePhase.playing) return true;
+    _store.undoCount = _store.undoCount - 1;
     board = u.board;
     score = u.score;
     movesUntilRise = u.movesUntilRise;
     nextRow = u.nextRow;
     _undo = null;
-    _audio.play(Sfx.tap);
+    _audio.play(Sfx.whoosh);
     _save();
     _notify();
     return true;
   }
 
-  void toggleHammer() {
-    if (busy || phase != GamePhase.playing) return;
+  /// Returns false when the player has no Smash boosters left.
+  bool toggleHammer() {
+    if (busy || phase != GamePhase.playing) return true;
+    if (!hammerMode && _store.smashCount <= 0) return false;
     hammerMode = !hammerMode;
     _audio.play(Sfx.tap);
     _notify();
+    return true;
   }
 
   Future<bool> smash(int c, int r) async {
     if (!hammerMode || busy) return false;
     final t = board.at(c, r);
-    if (t == null) return false;
-    if (!spend(hammerCost)) {
-      hammerMode = false;
-      _notify();
-      return false;
-    }
+    if (t == null || _store.smashCount <= 0) return false;
+    _store.smashCount = _store.smashCount - 1;
     busy = true;
     hammerMode = false;
     _undo = null;
     board.columns[c].removeAt(r);
     ghosts.add(MergeGhost(key: _fxKey++, exp: t.exp, fromC: c, fromR: r, toC: c, toR: r));
+    shakeTick++;
     _audio.play(Sfx.hammer);
     _audio.haptic(true);
     _notify();
@@ -297,9 +345,10 @@ class GameController extends ChangeNotifier {
     return true;
   }
 
-  /// Clears the top three rows once per level for coins.
+  /// Clears the top three rows once per game for coins.
   bool revive() {
-    if (phase != GamePhase.gameOver || revived || !spend(reviveCost)) return false;
+    if (phase != GamePhase.gameOver || revived || _store.coins < reviveCost) return false;
+    _store.coins = _store.coins - reviveCost;
     for (final col in board.columns) {
       if (col.length > board.rows - 3) col.removeRange(board.rows - 3, col.length);
     }
@@ -315,7 +364,7 @@ class GameController extends ChangeNotifier {
   // -------------------------------------------------------------- saving --
 
   void _save() {
-    if (phase != GamePhase.playing) return;
+    if (phase != GamePhase.playing || isDaily) return;
     _store.savedGame = {
       'level': level,
       'board': board.toJson(),

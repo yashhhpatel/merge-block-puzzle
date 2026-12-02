@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../config.dart';
+
 /// Persistent player progress and settings.
 class Storage {
   Storage._(this._p);
@@ -46,6 +48,26 @@ class Storage {
     return s;
   }
 
+  // ------------------------------------------------------------ boosters --
+
+  int get undoCount => _p.getInt('undoCount') ?? AppConfig.startingBoosters;
+  set undoCount(int v) => _p.setInt('undoCount', v);
+
+  int get smashCount => _p.getInt('smashCount') ?? AppConfig.startingBoosters;
+  set smashCount(int v) => _p.setInt('smashCount', v);
+
+  // --------------------------------------------------------------- daily --
+
+  static String dayKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Set<String> get dailyDone => (_p.getStringList('dailyDone') ?? const []).toSet();
+  bool isDailyDone(DateTime d) => dailyDone.contains(dayKey(d));
+  void markDailyDone(DateTime d) =>
+      _p.setStringList('dailyDone', (dailyDone..add(dayKey(d))).toList());
+
+  // ------------------------------------------------------------ settings --
+
   bool get music => _p.getBool('music') ?? true;
   set music(bool v) => _p.setBool('music', v);
 
@@ -57,6 +79,13 @@ class Storage {
 
   bool get seenTutorial => _p.getBool('tutorial') ?? false;
   set seenTutorial(bool v) => _p.setBool('tutorial', v);
+
+  String? get language => _p.getString('lang');
+  set language(String? v) => v == null ? _p.remove('lang') : _p.setString('lang', v);
+
+  /// Cached subscription state; refreshed from Google Play on launch.
+  bool get adFree => _p.getBool('adFree') ?? false;
+  set adFree(bool v) => _p.setBool('adFree', v);
 
   Map<String, dynamic>? get savedGame {
     final s = _p.getString('save');

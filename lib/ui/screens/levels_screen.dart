@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../game/level_config.dart';
+import '../../l10n/l10n.dart';
 import '../../services/audio_service.dart';
 import '../../services/storage.dart';
 import '../theme.dart';
 import '../widgets/block_tile.dart';
 import '../widgets/common.dart';
+import '../widgets/fx.dart';
 
 /// Endless level map: every unlocked level plus a peek at upcoming ones.
 class LevelsScreen extends StatelessWidget {
@@ -27,10 +29,12 @@ class LevelsScreen extends StatelessWidget {
                   children: [
                     IconButton(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 30),
+                      icon: const BackButtonIcon(),
+                      color: Colors.white,
+                      iconSize: 28,
                     ),
-                    const Text('LEVELS',
-                        style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900)),
+                    Text(tr('levels'),
+                        style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
                     const Spacer(),
                     StatPill(icon: Icons.star_rounded, label: '${s.totalStars}'),
                   ],
@@ -46,7 +50,10 @@ class LevelsScreen extends StatelessWidget {
                     childAspectRatio: 0.82,
                   ),
                   itemCount: count,
-                  itemBuilder: (_, i) => _LevelCard(level: i + 1, unlocked: i + 1 <= unlocked),
+                  itemBuilder: (_, i) => Entrance(
+                    delay: Duration(milliseconds: 30 * (i % 15)),
+                    child: _LevelCard(level: i + 1, unlocked: i + 1 <= unlocked),
+                  ),
                 ),
               ),
             ],
