@@ -56,6 +56,12 @@ class Storage {
   int get smashCount => _p.getInt('smashCount') ?? AppConfig.startingBoosters;
   set smashCount(int v) => _p.setInt('smashCount', v);
 
+  int get swapCount => _p.getInt('swapCount') ?? 2;
+  set swapCount(int v) => _p.setInt('swapCount', v);
+
+  int get freezeCount => _p.getInt('freezeCount') ?? 2;
+  set freezeCount(int v) => _p.setInt('freezeCount', v);
+
   // --------------------------------------------------------------- daily --
 
   static String dayKey(DateTime d) =>

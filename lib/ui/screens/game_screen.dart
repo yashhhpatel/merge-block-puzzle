@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../config.dart';
 import '../../game/game_controller.dart';
 import '../../game/level_config.dart';
+import '../../game/objectives.dart';
 import '../../l10n/l10n.dart';
 import '../../services/ads_service.dart';
 import '../../services/audio_service.dart';
@@ -34,11 +38,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     g.addListener(_onChange);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _introduceMechanics());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _introduceMechanics();
+      if (mounted) _announceGoal();
+    });
   }
 
   @override
   void dispose() {
+    _goalTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     g.removeListener(_onChange);
     g.dispose();
@@ -88,9 +96,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     });
     g.addListener(_onChange);
     g.saveNow();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       old.dispose();
-      _introduceMechanics();
+      await _introduceMechanics();
+      if (mounted) _announceGoal();
     });
   }
 
@@ -180,6 +189,27 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _onSmash() {
     if (!g.toggleHammer()) _offerBooster(Booster.smash);
+  }
+
+  void _onSwap() {
+    if (!g.toggleSwap()) _offerBooster(Booster.swap);
+  }
+
+  void _onFreeze() {
+    if (!g.useFreeze()) _offerBooster(Booster.freeze);
+  }
+
+  bool _showGoal = false;
+  Timer? _goalTimer;
+
+  /// Shows the objective card at the start of every level.
+  void _announceGoal() {
+    if (!g.config.hasGoal) return;
+    setState(() => _showGoal = true);
+    _goalTimer?.cancel();
+    _goalTimer = Timer(const Duration(milliseconds: 2400), () {
+      if (mounted) setState(() => _showGoal = false);
+    });
   }
   @override
   Widget build(BuildContext context) {
@@ -274,8 +304,17 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                     const SizedBox(width: 6),
                     const Icon(Icons.vertical_align_bottom_rounded, color: Color(0xFF6FC3FF), size: 18),
                   ],
+                  if (g.config.isPuzzle) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.extension_rounded, color: Color(0xFFFF7AD9), size: 18),
+                  ],
                 ],
               ),
+              if (g.moveLimit > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: _MovesChip(left: g.movesLeft),
+                ),
               TweenAnimationBuilder<int>(
                 tween: IntTween(end: g.score),
                 duration: const Duration(milliseconds: 400),
@@ -320,19 +359,33 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         barColor = AppColors.accent;
         icon = const Icon(Icons.all_inclusive_rounded, color: Color(0xFF6FC3FF), size: 46);
       case GameMode.level || GameMode.daily:
-        label = Text((g.config.isBoss ? 'BOSS' : tr('goal')).toUpperCase(),
-            style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w900, letterSpacing: 1.5));
+        final o = g.objective;
+        final (v, target) = g.objectiveCount;
+        final countText = switch (o.type) {
+          ObjectiveType.reachTile => tr('goal'),
+          ObjectiveType.defeatBoss => 'BOSS',
+          ObjectiveType.score => '${_compact(v)}/${_compact(target)}',
+          _ => '${min(v, target)}/$target',
+        };
+        label = Text(countText.toUpperCase(),
+            style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w900, letterSpacing: 1.2));
         progress = g.goalProgress;
-        barColor = g.config.isBoss
+        barColor = o.type == ObjectiveType.defeatBoss
             ? Color.lerp(AppColors.danger, AppColors.good, progress)!
             : Color.lerp(AppColors.accent, AppColors.good, progress)!;
-        icon = g.config.isBoss
-            ? const Text('👾', style: TextStyle(fontSize: 38))
-            : Pulse(
-                enabled: progress >= 0.85,
-                amount: 0.08,
-                child: TilePaint(exp: g.config.goalExp, size: 50, glow: progress >= 0.85),
-              );
+        final near = progress >= 0.85;
+        icon = Pulse(
+          enabled: near,
+          amount: 0.08,
+          child: switch (o.type) {
+            ObjectiveType.reachTile => TilePaint(exp: o.target, size: 50, glow: near),
+            ObjectiveType.defeatBoss => const Text('👾', style: TextStyle(fontSize: 38)),
+            ObjectiveType.score => const Icon(Icons.stars_rounded, color: AppColors.accent, size: 48),
+            ObjectiveType.breakIce => const TilePaint(exp: 3, size: 44, ice: 2),
+            ObjectiveType.explodeBombs => const TilePaint(exp: 4, size: 44, bomb: true),
+            ObjectiveType.openLocks => TilePaint(exp: 3, size: 46, lockExp: g.config.lockExp),
+          },
+        );
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -383,12 +436,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           color: const Color(0x2A000000),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: g.hammerMode ? AppColors.danger : AppColors.panelBorder,
-            width: g.hammerMode ? 2.5 : 1.5,
+            color: g.hammerMode ? AppColors.danger : (g.swapMode ? const Color(0xFF6FC3FF) : AppColors.panelBorder),
+            width: g.hammerMode || g.swapMode ? 2.5 : 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: g.hammerMode ? AppColors.danger.withAlpha(90) : const Color(0x40000000),
+              color: g.hammerMode
+                  ? AppColors.danger.withAlpha(90)
+                  : (g.swapMode ? const Color(0x806FC3FF) : const Color(0x40000000)),
               blurRadius: 20,
               offset: const Offset(0, 8),
             ),
@@ -397,12 +452,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         child: Stack(
           children: [
             Positioned.fill(child: BoardView(game: g)),
-            if (g.hammerMode)
+            if (g.hammerMode || g.swapMode)
               Positioned(
                 left: 0,
                 right: 0,
                 top: 6,
-                child: IgnorePointer(child: Center(child: _Banner(text: tr('tapToSmash')))),
+                child: IgnorePointer(
+                  child: Center(
+                    child: _Banner(
+                      text: g.hammerMode ? tr('tapToSmash') : tr('tapToSwap'),
+                      color: g.hammerMode ? AppColors.danger : const Color(0xFF2A84E0),
+                    ),
+                  ),
+                ),
+              ),
+            if (_showGoal)
+              Positioned.fill(
+                child: IgnorePointer(child: _GoalIntro(key: ValueKey(g), text: objectiveText(g))),
               ),
           ],
         ),
@@ -411,6 +477,22 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   Widget _nextRow() {
+    if (g.config.isPuzzle) {
+      return SizedBox(
+        height: 30,
+        child: Row(
+          children: [
+            const Icon(Icons.extension_rounded, color: Color(0xFFFF7AD9), size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(tr('puzzleHint'),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+      );
+    }
     return Row(
       children: [
         if (g.config.gravityFlip)
@@ -438,6 +520,21 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             ),
           ),
         const Spacer(),
+        if (g.freezeMoves > 0)
+          Pulse(
+            amount: 0.08,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0x556FC3FF),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF9EE7FF)),
+              ),
+              child: Text('❄ ${g.freezeMoves}',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+            ),
+          )
+        else
         for (var i = 0; i < g.config.riseEvery; i++)
           AnimatedContainer(
             duration: const Duration(milliseconds: 250),
@@ -461,31 +558,46 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   Widget _boosters() {
     final playing = g.phase == GamePhase.playing && !g.busy;
+    final undoCount = g.boosterCount(Booster.undo);
+    final items = [
+      _BoosterButton(
+        icon: Icons.undo_rounded,
+        label: tr('undo'),
+        count: undoCount,
+        onTap: playing && (g.hasUndoStep || undoCount == 0) ? _onUndo : null,
+      ),
+      _BoosterButton(
+        icon: Icons.gavel_rounded,
+        label: g.hammerMode ? tr('cancel') : tr('smash'),
+        count: g.boosterCount(Booster.smash),
+        active: g.hammerMode,
+        onTap: playing ? _onSmash : null,
+      ),
+      _BoosterButton(
+        icon: Icons.swap_horiz_rounded,
+        label: g.swapMode ? tr('cancel') : tr('swap'),
+        count: g.boosterCount(Booster.swap),
+        active: g.swapMode,
+        activeColor: const Color(0xFF2A84E0),
+        onTap: playing ? _onSwap : null,
+      ),
+      _BoosterButton(
+        icon: Icons.ac_unit_rounded,
+        label: tr('freeze'),
+        count: g.boosterCount(Booster.freeze),
+        onTap: playing && g.rowsActive ? _onFreeze : null,
+      ),
+    ];
     return Row(
       children: [
-        Expanded(
-          child: _BoosterButton(
-            icon: Icons.undo_rounded,
-            label: tr('undo'),
-            count: g.boosterCount(Booster.undo),
-            onTap: playing && (g.hasUndoStep || g.boosterCount(Booster.undo) == 0) ? _onUndo : null,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _BoosterButton(
-            icon: Icons.gavel_rounded,
-            label: g.hammerMode ? tr('cancel') : tr('smash'),
-            count: g.boosterCount(Booster.smash),
-            active: g.hammerMode,
-            onTap: playing ? _onSmash : null,
-          ),
-        ),
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: items[i]),
+        ],
       ],
     );
   }
 }
-
 /// Booster button with a count badge; at zero the badge becomes a pulsing
 /// "free with a video" hint (never blocks play).
 class _BoosterButton extends StatelessWidget {
@@ -495,6 +607,7 @@ class _BoosterButton extends StatelessWidget {
     required this.count,
     required this.onTap,
     this.active = false,
+    this.activeColor = AppColors.danger,
   });
 
   final IconData icon;
@@ -502,6 +615,7 @@ class _BoosterButton extends StatelessWidget {
   final int count;
   final VoidCallback? onTap;
   final bool active;
+  final Color activeColor;
 
   @override
   Widget build(BuildContext context) {
@@ -510,16 +624,19 @@ class _BoosterButton extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         PuffyButton(
-          height: 56,
-          color: active ? AppColors.danger : const Color(0xFF6B5BD6),
-          shade: active ? const Color(0xFFB8304C) : const Color(0xFF41349A),
+          height: 58,
+          radius: 16,
+          color: active ? activeColor : const Color(0xFF6B5BD6),
+          shade: active ? Color.lerp(activeColor, Colors.black, 0.3)! : const Color(0xFF41349A),
           onTap: onTap,
-          child: Row(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 28),
-              const SizedBox(width: 8),
-              Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17))),
+              Icon(icon, size: 26),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, height: 1.1)),
             ],
           ),
         ),
@@ -571,13 +688,114 @@ class _BoosterButton extends StatelessWidget {
 }
 
 class _Banner extends StatelessWidget {
-  const _Banner({required this.text});
+  const _Banner({required this.text, this.color = AppColors.danger});
   final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(color: AppColors.danger, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
         child: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
       );
+}
+
+/// Human-readable objective, e.g. "Break 3 ice blocks in 30 moves".
+String objectiveText(GameController g) {
+  final o = g.objective;
+  final base = switch (o.type) {
+    ObjectiveType.reachTile => tr('obj_reach', {'v': formatValue(o.target)}),
+    ObjectiveType.score => tr('obj_score', {'v': formatScore(o.target)}),
+    ObjectiveType.breakIce => tr('obj_ice', {'v': o.target}),
+    ObjectiveType.explodeBombs => tr('obj_bomb', {'v': o.target}),
+    ObjectiveType.openLocks => tr('obj_locked', {'v': o.target}),
+    ObjectiveType.defeatBoss => tr('obj_boss'),
+  };
+  return o.limited ? '$base ${tr('obj_moves', {'n': g.moveLimit})}' : base;
+}
+
+String _compact(int n) {
+  if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(n >= 10000000 ? 0 : 1)}M';
+  if (n >= 1000) return '${(n / 1000).toStringAsFixed(n >= 10000 ? 0 : 1)}K';
+  return '$n';
+}
+
+/// Moves remaining on move-limited levels; turns red near the end.
+class _MovesChip extends StatelessWidget {
+  const _MovesChip({required this.left});
+  final int left;
+
+  @override
+  Widget build(BuildContext context) {
+    final low = left <= 3;
+    final chip = AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+        color: low ? AppColors.danger : const Color(0x33FFFFFF),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.touch_app_rounded, size: 15, color: Colors.white),
+          const SizedBox(width: 4),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+            child: Text('${tr('movesLeft')}: $left',
+                key: ValueKey(left),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+    return low ? Pulse(amount: 0.06, child: chip) : chip;
+  }
+}
+
+/// Level-start card announcing the objective; slides in, then fades out.
+class _GoalIntro extends StatelessWidget {
+  const _GoalIntro({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 2300),
+      builder: (_, t, child) {
+        final inT = Curves.easeOutBack.transform((t / 0.25).clamp(0.0, 1.0));
+        final out = t < 0.8 ? 1.0 : 1 - (t - 0.8) / 0.2;
+        return Opacity(
+          opacity: (out * (t / 0.1).clamp(0.0, 1.0)).clamp(0.0, 1.0),
+          child: Transform.scale(scale: 0.7 + 0.3 * inT, child: child),
+        );
+      },
+      child: Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xEE3A2C8A), Color(0xEE22195A)]),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppColors.accent, width: 2),
+            boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 24)],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(tr('goal').toUpperCase(),
+                  style: const TextStyle(
+                      color: AppColors.accent, fontWeight: FontWeight.w900, letterSpacing: 2, fontSize: 14)),
+              const SizedBox(height: 6),
+              Text(text,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, height: 1.25)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

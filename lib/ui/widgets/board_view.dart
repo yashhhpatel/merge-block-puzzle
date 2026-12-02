@@ -181,7 +181,7 @@ class _BoardViewState extends State<BoardView> {
   Widget _buildTile(({Tile tile, int c, int r}) info, Offset Function(num, num) origin, double size) {
     final t = info.tile;
     final isDragged = _dragging && t.id == _dragId;
-    final isSelected = !_dragging && t.id == _dragId;
+    final isSelected = (!_dragging && t.id == _dragId) || (g.swapMode && t.id == g.swapFirstId);
     var pos = origin(info.c, info.r);
     if (isDragged) pos = _dragPos! - Offset(size / 2, size / 2);
     if (isSelected) pos = pos.translate(0, -size * 0.12);
@@ -225,6 +225,11 @@ class _BoardViewState extends State<BoardView> {
       if (hit != null && g.board.at(hit.c, hit.r) != null) g.smash(hit.c, hit.r);
       return;
     }
+    if (g.swapMode) {
+      final hit = _cellAt(p, cell);
+      if (hit != null) g.swapTap(hit.c, hit.r);
+      return;
+    }
     final c = _colAt(p.dx, cell);
     if (_fromCol == null) {
       if (!_pickable(c)) return;
@@ -241,7 +246,7 @@ class _BoardViewState extends State<BoardView> {
   }
 
   void _onPanStart(Offset p, double cell) {
-    if (g.busy || g.hammerMode) return;
+    if (g.busy || g.hammerMode || g.swapMode) return;
     final c = _colAt(p.dx, cell);
     if (!_pickable(c)) {
       setState(_clearSelection);

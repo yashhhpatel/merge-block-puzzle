@@ -6,6 +6,7 @@ import '../../game/level_config.dart';
 import '../../l10n/l10n.dart';
 import '../../services/ads_service.dart';
 import '../../services/audio_service.dart';
+import '../../services/storage.dart';
 import '../theme.dart';
 import 'block_tile.dart';
 import 'common.dart';
@@ -202,9 +203,20 @@ class _LevelCompleteDialogState extends State<LevelCompleteDialog> {
           const SizedBox(height: 14),
           _row(tr('score'), CountUp(value: game.score, style: _valueStyle)),
           _row(tr('moves'), Text('${game.moves}', style: _valueStyle)),
-          _row(tr('reward'), CountUp(value: game.lastCoins, prefix: '+', style: _valueStyle),
-              icon: Icons.monetization_on_rounded),
-          const SizedBox(height: 18),
+          _row(
+            tr('reward'),
+            CountUp(key: ValueKey(game.lastCoins), value: game.lastCoins, prefix: '+', style: _valueStyle),
+            icon: Icons.monetization_on_rounded,
+          ),
+          const SizedBox(height: 12),
+          DoubleRewardButton(
+            amount: game.lastCoins,
+            onDoubled: () => setState(() {
+              Storage.instance.coins = Storage.instance.coins + game.lastCoins;
+              game.lastCoins *= 2;
+            }),
+          ),
+          const SizedBox(height: 12),
           Shimmer(
             child: _btn(tr('nextLevel'), _green, () {
               Navigator.pop(context);
@@ -258,7 +270,10 @@ class GameOverDialog extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _Title(game.timeUp ? tr('timeUp') : tr('boardFull'), color: game.timeUp ? AppColors.accent : AppColors.danger),
+          _Title(
+            game.timeUp ? tr('timeUp') : (game.outOfMoves ? tr('outOfMoves') : tr('boardFull')),
+            color: game.timeUp ? AppColors.accent : AppColors.danger,
+          ),
           const SizedBox(height: 10),
           Text(subtitle, style: const TextStyle(color: AppColors.textDim, fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
@@ -310,7 +325,10 @@ class GameOverDialog extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Flexible(child: Text('${tr('clearRows').toUpperCase()}  ', overflow: TextOverflow.ellipsis)),
+                    Flexible(
+                      child: Text('${(game.outOfMoves ? tr('plusMoves') : tr('clearRows')).toUpperCase()}  ',
+                          overflow: TextOverflow.ellipsis),
+                    ),
                     const Icon(Icons.monetization_on_rounded, color: AppColors.accent),
                     Text(' ${GameController.reviveCost}'),
                   ],
@@ -378,7 +396,7 @@ class _BoosterAdDialogState extends State<BoosterAdDialog> {
   @override
   Widget build(BuildContext context) {
     final name = tr(widget.booster.name);
-    final icon = widget.booster == Booster.undo ? Icons.undo_rounded : Icons.gavel_rounded;
+    final icon = boosterIcon(widget.booster);
     return GlassCard(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -537,6 +555,100 @@ class MechanicIntroDialog extends StatelessWidget {
           _btn(tr('gotIt'), _green, () => Navigator.pop(context)),
         ],
       ),
+    );
+  }
+}
+
+IconData boosterIcon(Booster b) => switch (b) {
+      Booster.undo => Icons.undo_rounded,
+      Booster.smash => Icons.gavel_rounded,
+      Booster.swap => Icons.swap_horiz_rounded,
+      Booster.freeze => Icons.ac_unit_rounded,
+    };
+
+/// Optional rewarded video that doubles a win's coins. Only pays out when
+/// the video reports the reward as earned; disappears after use.
+class DoubleRewardButton extends StatefulWidget {
+  const DoubleRewardButton({super.key, required this.amount, required this.onDoubled});
+  final int amount;
+  final VoidCallback onDoubled;
+
+  @override
+  State<DoubleRewardButton> createState() => _DoubleRewardButtonState();
+}
+
+class _DoubleRewardButtonState extends State<DoubleRewardButton> {
+  bool _busy = false;
+  bool _done = false;
+
+  Future<void> _watch() async {
+    final ads = AdsService.instance;
+    if (!ads.rewardedReady) {
+      ads.showRewarded(); // starts loading
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(tr('adNotReady')), behavior: SnackBarBehavior.floating));
+      return;
+    }
+    setState(() => _busy = true);
+    final earned = await ads.showRewarded();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _done = earned;
+    });
+    if (earned) {
+      AudioService.instance.play(Sfx.coin);
+      AudioService.instance.haptic();
+      widget.onDoubled();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.amount <= 0) return const SizedBox.shrink();
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+      child: _done
+          ? Container(
+              key: const ValueKey('done'),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: AppColors.good, borderRadius: BorderRadius.circular(14)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                  const SizedBox(width: 6),
+                  Text(tr('doubled'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                ],
+              ),
+            )
+          : Pulse(
+              key: const ValueKey('btn'),
+              amount: 0.04,
+              child: PuffyButton(
+                width: double.infinity,
+                height: 50,
+                color: const Color(0xFFFF7AD9),
+                shade: const Color(0xFFC23D98),
+                onTap: _busy ? null : _watch,
+                child: _busy
+                    ? const SizedBox(
+                        width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.smart_display_rounded, size: 24),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text('${tr('doubleReward')}  +${widget.amount}',
+                                overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17)),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
     );
   }
 }

@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.mergeblock.merge_block_puzzle"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

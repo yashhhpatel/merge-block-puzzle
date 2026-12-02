@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'board_logic.dart';
 import 'models.dart';
+import 'objectives.dart';
 
 enum Difficulty { easy, medium, hard, expert }
 
@@ -75,6 +76,9 @@ class LevelConfig {
 
   /// Seconds, Time Attack only.
   final int timeLimit;
+
+  /// Puzzle levels: fixed board, no rising rows, strict move limit.
+  bool get isPuzzle => mode == GameMode.level && PuzzleGenerator.isPuzzleLevel(level);
 
   bool get isDaily => mode == GameMode.daily;
   bool get isBoss => bossHp > 0;
@@ -235,6 +239,14 @@ class LevelConfig {
     final free = b.emptyCells / (cols * rows);
     if (free >= 0.55) return 3;
     if (free >= 0.3) return 2;
+    return 1;
+  }
+
+  /// Stars for move-limited levels depend on moves to spare.
+  int starsForMoves(int used, int limit) {
+    final spare = limit - used;
+    if (spare >= max(2, limit ~/ 4)) return 3;
+    if (spare >= 1) return 2;
     return 1;
   }
 

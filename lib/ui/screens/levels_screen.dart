@@ -101,7 +101,11 @@ class _LevelCard extends StatelessWidget {
                 )),
             const SizedBox(height: 6),
             unlocked
-                ? TilePaint(exp: cfg.goalExp, size: 40)
+                ? (cfg.isPuzzle
+                    ? const Icon(Icons.extension_rounded, color: Color(0xFFFF7AD9), size: 40)
+                    : cfg.isBoss
+                        ? const Text('👾', style: TextStyle(fontSize: 32))
+                        : TilePaint(exp: cfg.goalExp, size: 40))
                 : const Icon(Icons.lock_rounded, color: Colors.white38, size: 36),
             const SizedBox(height: 8),
             Row(

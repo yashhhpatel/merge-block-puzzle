@@ -4,6 +4,8 @@ import '../../game/game_controller.dart';
 import '../../l10n/l10n.dart';
 import '../../services/audio_service.dart';
 import '../../services/notification_service.dart';
+import '../../services/storage.dart';
+import '../widgets/dialogs.dart';
 import '../theme.dart';
 import '../widgets/block_tile.dart';
 import '../widgets/common.dart';
@@ -208,6 +210,7 @@ class _CelebrationScreenState extends State<CelebrationScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             _RewardTile(
+              key: ValueKey(g.lastCoins),
               delay: 0,
               icon: Icons.monetization_on_rounded,
               color: AppColors.accent,
@@ -218,7 +221,7 @@ class _CelebrationScreenState extends State<CelebrationScreen> {
               const SizedBox(width: 16),
               _RewardTile(
                 delay: 250,
-                icon: booster == Booster.undo ? Icons.undo_rounded : Icons.gavel_rounded,
+                icon: boosterIcon(booster),
                 color: const Color(0xFFFF7AD9),
                 label: tr(booster.name),
                 amount: 1,
@@ -248,7 +251,18 @@ class _CelebrationScreenState extends State<CelebrationScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 30),
+        const SizedBox(height: 20),
+        Entrance(
+          delay: const Duration(milliseconds: 400),
+          child: DoubleRewardButton(
+            amount: g.lastCoins,
+            onDoubled: () => setState(() {
+              Storage.instance.coins = Storage.instance.coins + g.lastCoins;
+              g.lastCoins *= 2;
+            }),
+          ),
+        ),
+        const SizedBox(height: 14),
         Entrance(
           delay: const Duration(milliseconds: 500),
           child: Pulse(
@@ -268,6 +282,7 @@ class _CelebrationScreenState extends State<CelebrationScreen> {
 
 class _RewardTile extends StatelessWidget {
   const _RewardTile({
+    super.key,
     required this.delay,
     required this.icon,
     required this.color,

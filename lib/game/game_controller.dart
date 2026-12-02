@@ -9,23 +9,29 @@ import '../services/storage.dart';
 import 'board_logic.dart';
 import 'level_config.dart';
 import 'models.dart';
+import 'objectives.dart';
 import 'progression.dart';
 
 enum GamePhase { playing, levelComplete, gameOver }
 
-enum Booster { undo, smash }
+enum Booster { undo, smash, swap, freeze }
 
 class _Snapshot {
-  _Snapshot(this.board, this.score, this.movesUntilRise, this.nextRow);
+  _Snapshot(this.board, this.score, this.movesUntilRise, this.nextRow, this.moves, this.freezeMoves, this.counters);
   final Board board;
   final int score;
   final int movesUntilRise;
   final List<Tile> nextRow;
+  final int moves;
+  final int freezeMoves;
+  final (int, int, int) counters;
 }
 
 /// Owns all game state and sequences the animated steps of each turn.
 class GameController extends ChangeNotifier {
-  GameController._(this.config, this.board, this.score, this.movesUntilRise, this._nextId, {this.dailyDate}) {
+  GameController._(this.config, this.board, this.score, this.movesUntilRise, this._nextId,
+      {this.dailyDate, required this.objective})
+      : levelStartScore = score {
     nextRow = _makeNextRow(first: true);
     if (config.mode == GameMode.timeAttack) {
       timeLeft = config.timeLimit.toDouble();
@@ -43,8 +49,14 @@ class GameController extends ChangeNotifier {
 
   static GameController _build(LevelConfig cfg, {int score = 0, DateTime? dailyDate}) {
     var id = 1;
+    if (cfg.isPuzzle) {
+      final p = PuzzleGenerator.forLevel(cfg, () => id++);
+      return GameController._(cfg, p.board, score, cfg.riseEvery, id,
+          objective: Objective(ObjectiveType.reachTile, p.goalExp, moveLimit: p.moves));
+    }
     final board = cfg.buildBoard(() => id++);
-    return GameController._(cfg, board, score, cfg.riseEvery, id, dailyDate: dailyDate);
+    return GameController._(cfg, board, score, cfg.riseEvery, id,
+        dailyDate: dailyDate, objective: Objective.forLevel(cfg));
   }
 
   static GameController? fromSave(Map<String, dynamic>? s) {
@@ -54,14 +66,24 @@ class GameController extends ChangeNotifier {
       for (final c in board.cells) {
         c.tile.enter = Enter.fromBelow;
       }
+      final cfg = LevelConfig.forLevel(s['level'] as int);
       final c = GameController._(
-        LevelConfig.forLevel(s['level'] as int),
+        cfg,
         board,
         s['score'] as int,
         s['rise'] as int,
         s['nextId'] as int,
+        objective: s['obj'] != null
+            ? Objective.fromJson(Map<String, dynamic>.from(s['obj'] as Map))
+            : Objective.forLevel(cfg),
       );
       c.moves = s['moves'] as int? ?? 0;
+      c.levelStartScore = s['startScore'] as int? ?? 0;
+      c.objIce = s['oi'] as int? ?? 0;
+      c.objBombs = s['ob'] as int? ?? 0;
+      c.objLocks = s['ol'] as int? ?? 0;
+      c.freezeMoves = s['fz'] as int? ?? 0;
+      c.extraMoves = s['xm'] as int? ?? 0;
       return c;
     } catch (_) {
       return null;
@@ -73,7 +95,26 @@ class GameController extends ChangeNotifier {
   final Random _rng = Random();
   final LevelConfig config;
   final DateTime? dailyDate;
+  final Objective objective;
   Board board;
+
+  /// Score when this level began (score carries between levels).
+  int levelStartScore;
+
+  // Objective counters for this level.
+  int objIce = 0;
+  int objBombs = 0;
+  int objLocks = 0;
+
+  /// Moves granted by a revive on move-limited levels.
+  int extraMoves = 0;
+
+  /// Freeze Rise booster: rows don't enter for this many moves.
+  int freezeMoves = 0;
+
+  bool swapMode = false;
+  int? swapFirstId;
+  bool outOfMoves = false;
   int score;
   int movesUntilRise;
   int moves = 0;
@@ -133,24 +174,54 @@ class GameController extends ChangeNotifier {
 
   bool get hasUndoStep => _undo != null && !busy && phase == GamePhase.playing;
 
+  int get levelScore => score - levelStartScore;
+  int get moveLimit => objective.limited ? objective.moveLimit + extraMoves : 0;
+  int get movesLeft => moveLimit == 0 ? 0 : max(0, moveLimit - moves);
+
+  /// Current value / target for the objective (bosses use health).
+  (int, int) get objectiveCount => switch (objective.type) {
+        ObjectiveType.reachTile => (board.maxExp, objective.target),
+        ObjectiveType.score => (levelScore, objective.target),
+        ObjectiveType.breakIce => (objIce, objective.target),
+        ObjectiveType.explodeBombs => (objBombs, objective.target),
+        ObjectiveType.openLocks => (objLocks, objective.target),
+        ObjectiveType.defeatBoss => (
+            (board.boss?.bossMaxHp ?? 1) - (board.boss?.bossHp ?? 0),
+            board.boss?.bossMaxHp ?? 1,
+          ),
+      };
+
   double get goalProgress {
-    if (config.isBoss) {
-      final b = board.boss;
-      return b == null ? 1 : 1 - b.bossHp / b.bossMaxHp;
-    }
-    return (board.maxExp / config.goalExp).clamp(0.0, 1.0);
+    final (v, target) = objectiveCount;
+    if (objective.type == ObjectiveType.defeatBoss && board.boss == null) return 1;
+    return target == 0 ? 0 : (v / target).clamp(0.0, 1.0);
   }
 
-  int boosterCount(Booster b) => b == Booster.undo ? _store.undoCount : _store.smashCount;
+  /// Rows enter on this level (not puzzles, not while frozen).
+  bool get rowsActive => !config.isPuzzle;
+
+  int boosterCount(Booster b) => switch (b) {
+        Booster.undo => _store.undoCount,
+        Booster.smash => _store.smashCount,
+        Booster.swap => _store.swapCount,
+        Booster.freeze => _store.freezeCount,
+      };
 
   void addBoosters(Booster b, int n) {
-    if (b == Booster.undo) {
-      _store.undoCount = _store.undoCount + n;
-    } else {
-      _store.smashCount = _store.smashCount + n;
+    switch (b) {
+      case Booster.undo:
+        _store.undoCount = _store.undoCount + n;
+      case Booster.smash:
+        _store.smashCount = _store.smashCount + n;
+      case Booster.swap:
+        _store.swapCount = _store.swapCount + n;
+      case Booster.freeze:
+        _store.freezeCount = _store.freezeCount + n;
     }
     _notify();
   }
+
+  void _spend(Booster b) => addBoosters(b, -1);
 
   int _id() => _nextId++;
 
@@ -213,7 +284,8 @@ class GameController extends ChangeNotifier {
     if (!canMove(from, to)) return;
     busy = true;
     hammerMode = false;
-    _undo = _Snapshot(board.copy(), score, movesUntilRise, [for (final t in nextRow) t.copy()]);
+    swapMode = false;
+    _takeSnapshot();
     _clearEnter();
     final tile = BoardLogic.move(board, from, to);
     moves++;
@@ -222,14 +294,35 @@ class GameController extends ChangeNotifier {
     await _wait(170);
 
     await _resolve({tile.id});
+    await _afterTurn();
+  }
+
+  void _takeSnapshot() {
+    _undo = _Snapshot(board.copy(), score, movesUntilRise, [for (final t in nextRow) t.copy()], moves,
+        freezeMoves, (objIce, objBombs, objLocks));
+  }
+
+  /// Goal check, row entry (unless frozen / puzzle) and move-limit check.
+  Future<void> _afterTurn() async {
     if (_checkGoal()) return;
 
-    movesUntilRise--;
-    if (movesUntilRise <= 0) {
-      await _rise();
-      if (phase != GamePhase.playing) return;
+    if (rowsActive) {
+      if (freezeMoves > 0) {
+        freezeMoves--;
+      } else {
+        movesUntilRise--;
+        if (movesUntilRise <= 0) {
+          await _rise();
+          if (phase != GamePhase.playing) return;
+        }
+      }
     }
     busy = false;
+    if (moveLimit > 0 && moves >= moveLimit && phase == GamePhase.playing) {
+      outOfMoves = true;
+      _gameOver();
+      return;
+    }
     if (mode == GameMode.timeAttack && timeLeft <= 0) {
       timeUp = true;
       _gameOver();
@@ -300,6 +393,9 @@ class GameController extends ChangeNotifier {
       }
       if (pass.cracked.isNotEmpty) _audio.play(Sfx.crack, volume: 0.7);
       if (pass.iceBroken > 0) _store.addStat('ice', pass.iceBroken);
+      objIce += pass.iceBroken;
+      objBombs += pass.blasts.length;
+      objLocks += pass.unlocked.length;
       if (pass.wildsResolved.isNotEmpty) _store.addStat('wilds', pass.wildsResolved.length);
       if (pass.unlocked.isNotEmpty) _audio.play(Sfx.star, volume: 0.7);
       if (pass.bossDamage > 0 && pass.bossPos != null) {
@@ -373,15 +469,18 @@ class GameController extends ChangeNotifier {
 
   bool _goalReached() {
     if (!config.hasGoal) return false;
-    if (config.isBoss) return board.boss == null;
-    return board.maxExp >= config.goalExp;
+    return switch (objective.type) {
+      ObjectiveType.defeatBoss => board.boss == null,
+      ObjectiveType.reachTile => board.maxExp >= objective.target,
+      _ => objectiveCount.$1 >= objective.target,
+    };
   }
 
   bool _checkGoal() {
     if (phase != GamePhase.playing || !_goalReached()) return false;
     phase = GamePhase.levelComplete;
     busy = false;
-    lastStars = config.starsFor(board);
+    lastStars = moveLimit > 0 ? config.starsForMoves(moves, moveLimit) : config.starsFor(board);
     lastCoins = config.coinsFor(lastStars);
     _store.coins = _store.coins + lastCoins;
     if (isDaily) {
@@ -455,6 +554,11 @@ class GameController extends ChangeNotifier {
     score = u.score;
     movesUntilRise = u.movesUntilRise;
     nextRow = u.nextRow;
+    moves = u.moves;
+    freezeMoves = u.freezeMoves;
+    objIce = u.counters.$1;
+    objBombs = u.counters.$2;
+    objLocks = u.counters.$3;
     _undo = null;
     _audio.play(Sfx.whoosh);
     _save();
@@ -467,6 +571,8 @@ class GameController extends ChangeNotifier {
     if (busy || phase != GamePhase.playing) return true;
     if (!hammerMode && _store.smashCount <= 0) return false;
     hammerMode = !hammerMode;
+    swapMode = false;
+    swapFirstId = null;
     _audio.play(Sfx.tap);
     _notify();
     return true;
@@ -508,12 +614,87 @@ class GameController extends ChangeNotifier {
     return true;
   }
 
-  /// Clears the top three rows once per game for coins.
+  /// Returns false when the player has no Swap boosters left.
+  bool toggleSwap() {
+    if (busy || phase != GamePhase.playing) return true;
+    if (!swapMode && _store.swapCount <= 0) return false;
+    swapMode = !swapMode;
+    swapFirstId = null;
+    hammerMode = false;
+    _audio.play(Sfx.tap);
+    _notify();
+    return true;
+  }
+
+  /// In swap mode: first tap picks a block, second tap swaps the two.
+  Future<void> swapTap(int c, int r) async {
+    if (!swapMode || busy) return;
+    final t = board.at(c, r);
+    if (t == null || !t.movable) {
+      _audio.play(Sfx.tap, volume: 0.4);
+      return;
+    }
+    final firstId = swapFirstId;
+    if (firstId == null || firstId == t.id) {
+      swapFirstId = firstId == t.id ? null : t.id;
+      _audio.play(Sfx.pick, volume: 0.6);
+      _notify();
+      return;
+    }
+    final a = board.find(firstId);
+    if (a == null) return;
+    busy = true;
+    _takeSnapshot();
+    _clearEnter();
+    final first = board.columns[a.c][a.r];
+    board.columns[a.c][a.r] = t;
+    board.columns[c][r] = first;
+    _spend(Booster.swap);
+    swapMode = false;
+    swapFirstId = null;
+    _audio.play(Sfx.whoosh);
+    _notify();
+    await _wait(220);
+    await _resolve({first.id, t.id});
+    // A swap is a free action: it doesn't use a move or bring in a row.
+    busy = false;
+    _checkGoal();
+    _save();
+    _notify();
+  }
+
+  /// Freeze Rise: no new rows for the next 3 moves. False when out of stock.
+  bool useFreeze() {
+    if (busy || phase != GamePhase.playing || !rowsActive) return true;
+    if (_store.freezeCount <= 0) return false;
+    _spend(Booster.freeze);
+    freezeMoves += 3;
+    _audio.play(Sfx.crack, volume: 0.8);
+    _audio.haptic();
+    texts.add(FloatingText(key: _fxKey++, text: '❄ +3', c: (board.cols - 1) / 2, r: board.rows * 0.5, big: true));
+    _scheduleFxCleanup();
+    _save();
+    _notify();
+    return true;
+  }
+
+  /// Once per game: clear the top three rows, or +5 moves when the
+  /// level ran out of moves.
   bool get canRevive => !revived && mode != GameMode.timeAttack && _store.coins >= reviveCost;
 
   bool revive() {
     if (phase != GamePhase.gameOver || !canRevive) return false;
     _store.coins = _store.coins - reviveCost;
+    if (outOfMoves) {
+      extraMoves += 5;
+      outOfMoves = false;
+      revived = true;
+      phase = GamePhase.playing;
+      _audio.play(Sfx.combo);
+      _save();
+      _notify();
+      return true;
+    }
     for (final col in board.columns) {
       if (col.length > board.rows - 3) {
         // Never delete the boss; keep it at its spot.
@@ -542,6 +723,13 @@ class GameController extends ChangeNotifier {
       'rise': movesUntilRise,
       'nextId': _nextId,
       'moves': moves,
+      'obj': objective.toJson(),
+      'startScore': levelStartScore,
+      'oi': objIce,
+      'ob': objBombs,
+      'ol': objLocks,
+      'fz': freezeMoves,
+      'xm': extraMoves,
     };
   }
 

@@ -8,6 +8,7 @@ import 'strings_b.dart' as b;
 import 'strings_c.dart' as c;
 import 'strings_d.dart' as d;
 import 'strings_en.dart';
+import 'strings_e.dart';
 import 'strings_en2.dart';
 
 class AppLanguage {
@@ -100,7 +101,13 @@ class L10n extends ChangeNotifier {
   static Map<String, String> extraTable(String code) => _tables2[code] ?? const {};
 
   String get(String key, [Map<String, Object>? args]) {
-    var s = _tables[_code]?[key] ?? _tables2[_code]?[key] ?? en[key] ?? en2[key] ?? key;
+    var s = _tables[_code]?[key] ??
+        _tables2[_code]?[key] ??
+        objectiveStrings[_code]?[key] ??
+        en[key] ??
+        en2[key] ??
+        objectiveStrings['en']![key] ??
+        key;
     if (args != null) {
       args.forEach((k, v) => s = s.replaceAll('{$k}', '$v'));
     }
