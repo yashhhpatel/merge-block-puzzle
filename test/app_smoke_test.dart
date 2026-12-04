@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:merge_block_puzzle/game/game_controller.dart';
 import 'package:merge_block_puzzle/game/level_config.dart';
+import 'package:merge_block_puzzle/game/models.dart';
 import 'package:merge_block_puzzle/l10n/l10n.dart';
 import 'package:merge_block_puzzle/l10n/strings_a.dart' as a;
 import 'package:merge_block_puzzle/l10n/strings_b.dart' as b;
@@ -136,14 +137,48 @@ void main() {
     }
   });
 
-  test('boosters: undo needs stock, ad top-up adds stock', () async {
-    Storage.instance.undoCount = 0;
+  test('every level grants 1 free use of each booster and 1 hint', () async {
     final g = GameController.start(1);
-    expect(g.undo(), isFalse, reason: 'out of stock should ask for an ad');
-    g.addBoosters(Booster.undo, 2);
-    expect(g.boosterCount(Booster.undo), 2);
-    Storage.instance.smashCount = 0;
-    expect(g.toggleHammer(), isFalse);
+    for (final b in Booster.values) {
+      expect(g.boosterCount(b), 1, reason: '$b');
+    }
+    expect(g.hints, 1);
+    // Spend the free Smash; then it asks for a video.
+    expect(g.toggleHammer(), isTrue);
+    final top = g.board.columns[0].length - 1;
+    await g.smash(0, top);
+    expect(g.boosterCount(Booster.smash), 0);
+    expect(g.toggleHammer(), isFalse, reason: 'out of Smash should offer a video');
+    // Each completed video gives exactly +1, repeatedly.
+    g.addLevelCharge(Booster.smash);
+    expect(g.boosterCount(Booster.smash), 1);
+    g.addLevelCharge(Booster.smash);
+    expect(g.boosterCount(Booster.smash), 2);
+    // Next level starts fresh with 1 free again.
+    expect(GameController.start(2).boosterCount(Booster.smash), 1);
+  });
+
+  test('hint suggests a merging move and costs one hint', () async {
+    final g = GameController.start(1);
+    // Hand-made board: col0 top is 3, col1 top is 3 -> moving one onto the other merges.
+    g.board.columns
+      ..[0].clear()
+      ..[1].clear()
+      ..[2].clear()
+      ..[3].clear()
+      ..[4].clear();
+    var id = 9000;
+    g.board.columns[0].addAll([Tile(id: id++, exp: 1), Tile(id: id++, exp: 3)]);
+    g.board.columns[1].addAll([Tile(id: id++, exp: 2), Tile(id: id++, exp: 3)]);
+    g.board.columns[2].add(Tile(id: id++, exp: 5));
+    expect(g.useHint(), isTrue);
+    expect(g.hint, isNotNull);
+    expect(g.hints, 0);
+    final h = g.hint!;
+    expect({h.from, h.to}, {0, 1}, reason: 'should pair the two 8s');
+    expect(g.useHint(), isFalse, reason: 'no hints left -> offer a video');
+    g.addHints();
+    expect(g.hints, 1);
   });
 
   test('controller plays sanely under random play', () async {

@@ -84,6 +84,13 @@ class GameController extends ChangeNotifier {
       c.objLocks = s['ol'] as int? ?? 0;
       c.freezeMoves = s['fz'] as int? ?? 0;
       c.extraMoves = s['xm'] as int? ?? 0;
+      final free = s['free'];
+      if (free is Map) {
+        for (final b in Booster.values) {
+          c.freeCharges[b] = (free[b.name] as int?) ?? 1;
+        }
+      }
+      c.hints = s['hints'] as int? ?? 1;
       return c;
     } catch (_) {
       return null;
@@ -200,13 +207,40 @@ class GameController extends ChangeNotifier {
   /// Rows enter on this level (not puzzles, not while frozen).
   bool get rowsActive => !config.isPuzzle;
 
-  int boosterCount(Booster b) => switch (b) {
+  /// Free uses granted at the start of every level (1 of each booster),
+  /// topped up by +1 per completed rewarded video.
+  final Map<Booster, int> freeCharges = {for (final b in Booster.values) b: 1};
+
+  /// Free hints for this level (1 per level, +1 per rewarded video).
+  int hints = 1;
+
+  /// Currently suggested move, shown on the board until the next action.
+  ({int from, int to})? hint;
+
+  int _bank(Booster b) => switch (b) {
         Booster.undo => _store.undoCount,
         Booster.smash => _store.smashCount,
         Booster.swap => _store.swapCount,
         Booster.freeze => _store.freezeCount,
       };
 
+  /// Uses left: this level's free charges plus banked reward boosters.
+  int boosterCount(Booster b) => (freeCharges[b] ?? 0) + _bank(b);
+
+  /// +1 use for this level (rewarded video).
+  void addLevelCharge(Booster b, [int n = 1]) {
+    freeCharges[b] = (freeCharges[b] ?? 0) + n;
+    _save();
+    _notify();
+  }
+
+  void addHints([int n = 1]) {
+    hints += n;
+    _save();
+    _notify();
+  }
+
+  /// Adds to the persistent bank (daily / streak rewards).
   void addBoosters(Booster b, int n) {
     switch (b) {
       case Booster.undo:
@@ -221,7 +255,15 @@ class GameController extends ChangeNotifier {
     _notify();
   }
 
-  void _spend(Booster b) => addBoosters(b, -1);
+  /// Spends the level's free charge first, then a banked booster.
+  void _spend(Booster b) {
+    if ((freeCharges[b] ?? 0) > 0) {
+      freeCharges[b] = freeCharges[b]! - 1;
+      _notify();
+    } else {
+      addBoosters(b, -1);
+    }
+  }
 
   int _id() => _nextId++;
 
@@ -285,6 +327,7 @@ class GameController extends ChangeNotifier {
     busy = true;
     hammerMode = false;
     swapMode = false;
+    hint = null;
     _takeSnapshot();
     _clearEnter();
     final tile = BoardLogic.move(board, from, to);
@@ -510,6 +553,11 @@ class GameController extends ChangeNotifier {
     } else {
       _store.setStars(level, lastStars);
       final before = _store.unlockedLevel;
+      if (level + 1 <= before) {
+        // Replaying an already-cleared level pays a quarter.
+        _store.coins = _store.coins - lastCoins + lastCoins ~/ 4;
+        lastCoins ~/= 4;
+      }
       if (level + 1 > before) {
         _store.unlockedLevel = level + 1;
         lastUnlocks = Unlocks.between(before, level + 1);
@@ -546,10 +594,11 @@ class GameController extends ChangeNotifier {
 
   /// Returns false when the player has no Undo boosters left.
   bool undo() {
-    if (_store.undoCount <= 0) return false;
+    if (boosterCount(Booster.undo) <= 0) return false;
     final u = _undo;
     if (u == null || busy || phase != GamePhase.playing) return true;
-    _store.undoCount = _store.undoCount - 1;
+    _spend(Booster.undo);
+    hint = null;
     board = u.board;
     score = u.score;
     movesUntilRise = u.movesUntilRise;
@@ -569,7 +618,7 @@ class GameController extends ChangeNotifier {
   /// Returns false when the player has no Smash boosters left.
   bool toggleHammer() {
     if (busy || phase != GamePhase.playing) return true;
-    if (!hammerMode && _store.smashCount <= 0) return false;
+    if (!hammerMode && boosterCount(Booster.smash) <= 0) return false;
     hammerMode = !hammerMode;
     swapMode = false;
     swapFirstId = null;
@@ -582,9 +631,10 @@ class GameController extends ChangeNotifier {
   Future<bool> smash(int c, int r) async {
     if (!hammerMode || busy) return false;
     final t = board.at(c, r);
-    if (t == null || _store.smashCount <= 0) return false;
-    _store.smashCount = _store.smashCount - 1;
+    if (t == null || boosterCount(Booster.smash) <= 0) return false;
+    _spend(Booster.smash);
     busy = true;
+    hint = null;
     hammerMode = false;
     _undo = null;
     if (t.isBoss) {
@@ -617,7 +667,7 @@ class GameController extends ChangeNotifier {
   /// Returns false when the player has no Swap boosters left.
   bool toggleSwap() {
     if (busy || phase != GamePhase.playing) return true;
-    if (!swapMode && _store.swapCount <= 0) return false;
+    if (!swapMode && boosterCount(Booster.swap) <= 0) return false;
     swapMode = !swapMode;
     swapFirstId = null;
     hammerMode = false;
@@ -644,6 +694,7 @@ class GameController extends ChangeNotifier {
     final a = board.find(firstId);
     if (a == null) return;
     busy = true;
+    hint = null;
     _takeSnapshot();
     _clearEnter();
     final first = board.columns[a.c][a.r];
@@ -666,7 +717,7 @@ class GameController extends ChangeNotifier {
   /// Freeze Rise: no new rows for the next 3 moves. False when out of stock.
   bool useFreeze() {
     if (busy || phase != GamePhase.playing || !rowsActive) return true;
-    if (_store.freezeCount <= 0) return false;
+    if (boosterCount(Booster.freeze) <= 0) return false;
     _spend(Booster.freeze);
     freezeMoves += 3;
     _audio.play(Sfx.crack, volume: 0.8);
@@ -676,6 +727,85 @@ class GameController extends ChangeNotifier {
     _save();
     _notify();
     return true;
+  }
+
+  /// Uses a hint: finds the best move and shows it on the board.
+  /// Returns false when out of hints (offer a video instead).
+  bool useHint() {
+    if (busy || phase != GamePhase.playing) return true;
+    if (hints <= 0) return false;
+    final best = bestMove();
+    if (best == null) return true;
+    hints--;
+    hint = best;
+    hammerMode = false;
+    swapMode = false;
+    swapFirstId = null;
+    _audio.play(Sfx.star, volume: 0.6);
+    _save();
+    _notify();
+    final shown = best;
+    Timer(const Duration(seconds: 6), () {
+      if (hint == shown) {
+        hint = null;
+        _notify();
+      }
+    });
+    return true;
+  }
+
+  /// One-move lookahead with full merge resolution. Scores merges, value
+  /// growth, objective progress and free space; avoids stacking tall.
+  ({int from, int to})? bestMove() {
+    ({int from, int to})? best;
+    var bestScore = -1 << 30;
+    final startMax = board.maxExp;
+    for (var f = 0; f < board.cols; f++) {
+      for (var t = 0; t < board.cols; t++) {
+        if (!BoardLogic.canMove(board, f, t)) continue;
+        final b = board.copy();
+        final moved = BoardLogic.move(b, f, t);
+        var merges = 0, ice = 0, blasts = 0, bossDmg = 0, unlocked = 0, chain = 0;
+        var focus = {moved.id};
+        while (true) {
+          final pass = BoardLogic.mergeOnce(b, focus, chain: chain + 1);
+          if (pass.isEmpty) break;
+          chain++;
+          merges += pass.merges.length;
+          ice += pass.iceBroken + pass.cracked.length;
+          blasts += pass.blasts.length;
+          bossDmg += pass.bossDamage;
+          unlocked += pass.unlocked.length;
+          focus = {for (final m in pass.merges) m.target.id};
+        }
+        var tallest = 0;
+        for (final col in b.columns) {
+          if (col.length > tallest) tallest = col.length;
+        }
+        var score = merges * 100 + chain * 60 + (b.maxExp - startMax) * 250 + b.emptyCells * 6;
+        score += switch (objective.type) {
+          ObjectiveType.breakIce => ice * 200,
+          ObjectiveType.explodeBombs => blasts * 300,
+          ObjectiveType.defeatBoss => bossDmg * 250,
+          ObjectiveType.openLocks => unlocked * 300,
+          _ => ice * 40 + blasts * 60 + bossDmg * 60,
+        };
+        if (tallest >= board.rows - 1) score -= 400;
+        if (merges == 0) {
+          // No merge: prefer resting next to (diagonally below) an equal block.
+          final r = b.height(t) - 1;
+          for (final dc in const [-1, 1]) {
+            if (b.at(t + dc, r - 1)?.exp == moved.exp || b.at(t + dc, r + 1)?.exp == moved.exp) score += 30;
+          }
+          score -= b.height(t) * 8;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          best = (from: f, to: t);
+        }
+      }
+    }
+    return best;
   }
 
   /// Once per game: clear the top three rows, or +5 moves when the
@@ -730,6 +860,8 @@ class GameController extends ChangeNotifier {
       'ol': objLocks,
       'fz': freezeMoves,
       'xm': extraMoves,
+      'free': {for (final e in freeCharges.entries) e.key.name: e.value},
+      'hints': hints,
     };
   }
 

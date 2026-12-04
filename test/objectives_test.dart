@@ -58,7 +58,7 @@ void main() {
     // No row entered while frozen (merges may only remove tiles).
     expect(g.board.tileCount, lessThanOrEqualTo(before));
 
-    Storage.instance.undoCount = 5;
+    g.addLevelCharge(Booster.undo, 5);
     final movesBefore = g.moves;
     final m = _anyMove(g);
     await g.move(m.$1, m.$2);
@@ -97,7 +97,7 @@ void main() {
     expect(g.moves, 0);
     expect(g.board.find(a.id)?.c ?? 4, 4, reason: 'a moved (or merged away)');
     expect(g.board.find(b.id)?.c ?? 0, 0);
-    expect(Storage.instance.swapCount, 1);
+    expect(g.boosterCount(Booster.swap), 0, reason: 'used the free Swap of this level');
   });
 
   test('frozen tiles cannot be swapped', () async {

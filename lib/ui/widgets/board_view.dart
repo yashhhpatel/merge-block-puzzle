@@ -134,7 +134,25 @@ class _BoardViewState extends State<BoardView> {
                   ),
                 // Blocks.
                 for (final cellInfo in b.cells) _buildTile(cellInfo, cellOrigin, tile),
-                // Merge ghosts flying into survivors.
+                // Hint: ring on the block to move + glowing landing slot.
+                if (g.hint case final h? when b.height(h.from) > 0 && !b.isFull(h.to)) ...[
+                  Positioned(
+                    key: ValueKey('hintFrom${h.from}'),
+                    left: cellOrigin(h.from, b.height(h.from) - 1).dx - tile * 0.08,
+                    top: cellOrigin(h.from, b.height(h.from) - 1).dy - tile * 0.08,
+                    width: tile * 1.16,
+                    height: tile * 1.16,
+                    child: const IgnorePointer(child: _HintRing()),
+                  ),
+                  Positioned(
+                    key: ValueKey('hintTo${h.to}'),
+                    left: cellOrigin(h.to, b.height(h.to)).dx,
+                    top: cellOrigin(h.to, b.height(h.to)).dy,
+                    width: tile,
+                    height: tile,
+                    child: IgnorePointer(child: _HintTarget(size: tile, pointLeft: h.to < h.from)),
+                  ),
+                ],                // Merge ghosts flying into survivors.
                 for (final gh in g.ghosts)
                   _Ghost(
                     key: ValueKey('gh${gh.key}'),
@@ -371,6 +389,107 @@ class _FloatText extends StatelessWidget {
             Shadow(color: Color(0x88000000), blurRadius: 8),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Pulsing gold ring around the hinted block.
+class _HintRing extends StatefulWidget {
+  const _HintRing();
+  @override
+  State<_HintRing> createState() => _HintRingState();
+}
+
+class _HintRingState extends State<_HintRing> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 800))..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) => DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.gold, width: 3 + _c.value * 2),
+          boxShadow: [BoxShadow(color: AppColors.gold.withAlpha((120 + 100 * _c.value).round()), blurRadius: 18)],
+        ),
+      ),
+    );
+  }
+}
+
+/// Glowing landing slot with a bouncing hand pointing at it.
+class _HintTarget extends StatefulWidget {
+  const _HintTarget({required this.size, required this.pointLeft});
+  final double size;
+  final bool pointLeft;
+
+  @override
+  State<_HintTarget> createState() => _HintTargetState();
+}
+
+class _HintTargetState extends State<_HintTarget> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.size;
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(s * 0.2),
+                color: AppColors.gold.withAlpha((40 + 50 * _c.value).round()),
+                border: Border.all(color: AppColors.gold, width: 2.5),
+              ),
+            ),
+          ),
+          Positioned(
+            left: s * 0.22,
+            top: -s * (0.75 + 0.15 * _c.value),
+            child: Icon(
+              widget.pointLeft ? Icons.south_west_rounded : Icons.south_east_rounded,
+              size: s * 0.3,
+              color: AppColors.gold,
+            ),
+          ),
+          Positioned(
+            left: s * 0.3,
+            top: s * (0.35 + 0.12 * _c.value),
+            child: Icon(Icons.touch_app_rounded, size: s * 0.55, color: Colors.white, shadows: const [
+              Shadow(color: Color(0xAA000000), blurRadius: 6),
+            ]),
+          ),
+        ],
       ),
     );
   }

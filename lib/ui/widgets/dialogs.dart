@@ -101,9 +101,17 @@ class PauseDialog extends StatelessWidget {
 }
 
 class LevelCompleteDialog extends StatefulWidget {
-  const LevelCompleteDialog({super.key, required this.game, required this.onNext});
+  const LevelCompleteDialog({
+    super.key,
+    required this.game,
+    required this.onNext,
+    required this.onReplay,
+    required this.onHome,
+  });
   final GameController game;
   final VoidCallback onNext;
+  final VoidCallback onReplay;
+  final VoidCallback onHome;
 
   @override
   State<LevelCompleteDialog> createState() => _LevelCompleteDialogState();
@@ -222,6 +230,24 @@ class _LevelCompleteDialogState extends State<LevelCompleteDialog> {
               Navigator.pop(context);
               widget.onNext();
             }, icon: Icons.arrow_forward_rounded),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _btn(tr('home'), _purple, () {
+                  Navigator.pop(context);
+                  widget.onHome();
+                }, icon: Icons.home_rounded, height: 48),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _btn(tr('replay'), _blue, () {
+                  Navigator.pop(context);
+                  widget.onReplay();
+                }, icon: Icons.replay_rounded, height: 48),
+              ),
+            ],
           ),
         ],
       ),
@@ -353,8 +379,10 @@ class GameOverDialog extends StatelessWidget {
 /// Offered (never forced) when a booster runs out. The booster is granted
 /// only after the rewarded video reports the reward as earned.
 class BoosterAdDialog extends StatefulWidget {
-  const BoosterAdDialog({super.key, required this.booster});
-  final Booster booster;
+  const BoosterAdDialog({super.key, this.booster});
+
+  /// The booster to refill; null means a Hint.
+  final Booster? booster;
 
   @override
   State<BoosterAdDialog> createState() => _BoosterAdDialogState();
@@ -395,8 +423,9 @@ class _BoosterAdDialogState extends State<BoosterAdDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final name = tr(widget.booster.name);
-    final icon = boosterIcon(widget.booster);
+    final b = widget.booster;
+    final name = b == null ? tr('hint') : tr(b.name);
+    final icon = b == null ? Icons.lightbulb_rounded : boosterIcon(b);
     return GlassCard(
       child: Column(
         mainAxisSize: MainAxisSize.min,

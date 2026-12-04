@@ -142,10 +142,21 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       return;
     }
     setState(() => _confetti = true);
-    await _dialog(LevelCompleteDialog(game: g, onNext: _nextLevel), dismissible: false);
+    await _dialog(
+      LevelCompleteDialog(
+        game: g,
+        onNext: _nextLevel,
+        onReplay: _replay,
+        onHome: () => Navigator.pop(context),
+      ),
+      dismissible: false,
+    );
   }
 
   void _nextLevel() => _swap(GameController.start(g.level + 1, score: g.score));
+
+  /// Play the same level again, starting from the score it began with.
+  void _replay() => _swap(GameController.start(g.level, score: g.levelStartScore));
 
   void _restart() => _swap(switch (g.mode) {
         GameMode.daily => GameController.daily(g.dailyDate!),
@@ -172,13 +183,36 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Future<void> _offerBooster(Booster b) async {
     final earned = await _dialog<bool>(BoosterAdDialog(booster: b));
     if (earned != true || !mounted) return;
-    g.addBoosters(b, AppConfig.boostersPerAd);
+    g.addLevelCharge(b, AppConfig.boostersPerAd);
     AudioService.instance.play(Sfx.coin);
     AudioService.instance.haptic();
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(SnackBar(
         content: Text(tr('added', {'n': AppConfig.boostersPerAd, 'name': tr(b.name)})),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ));
+  }
+
+  Future<void> _onHint() async {
+    if (g.useHint()) {
+      if (g.hint == null && g.hints > 0 && mounted) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(tr('noHint')), behavior: SnackBarBehavior.floating));
+      }
+      return;
+    }
+    final earned = await _dialog<bool>(const BoosterAdDialog());
+    if (earned != true || !mounted) return;
+    g.addHints(AppConfig.boostersPerAd);
+    AudioService.instance.play(Sfx.coin);
+    AudioService.instance.haptic();
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(
+        content: Text(tr('added', {'n': AppConfig.boostersPerAd, 'name': tr('hint')})),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ));
@@ -544,6 +578,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final undoCount = g.boosterCount(Booster.undo);
     final items = [
       _BoosterButton(
+        icon: Icons.lightbulb_rounded,
+        label: tr('hint'),
+        count: g.hints,
+        active: g.hint != null,
+        activeColor: const Color(0xFFE0A21A),
+        onTap: playing ? _onHint : null,
+      ),
+      _BoosterButton(
         icon: Icons.undo_rounded,
         label: tr('undo'),
         count: undoCount,
@@ -574,7 +616,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return Row(
       children: [
         for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
+          if (i > 0) const SizedBox(width: 6),
           Expanded(child: items[i]),
         ],
       ],

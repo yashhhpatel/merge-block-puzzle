@@ -56,10 +56,10 @@ class Storage {
   int get smashCount => _p.getInt('smashCount') ?? AppConfig.startingBoosters;
   set smashCount(int v) => _p.setInt('smashCount', v);
 
-  int get swapCount => _p.getInt('swapCount') ?? 2;
+  int get swapCount => _p.getInt('swapCount') ?? AppConfig.startingBoosters;
   set swapCount(int v) => _p.setInt('swapCount', v);
 
-  int get freezeCount => _p.getInt('freezeCount') ?? 2;
+  int get freezeCount => _p.getInt('freezeCount') ?? AppConfig.startingBoosters;
   set freezeCount(int v) => _p.setInt('freezeCount', v);
 
   // --------------------------------------------------------------- daily --

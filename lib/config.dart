@@ -30,6 +30,8 @@ class AppConfig {
   static const String rewardedAdUnit = 'ca-app-pub-3940256099942544/5224354917';
 
   /// Boosters granted per completed rewarded video.
-  static const int boostersPerAd = 2;
-  static const int startingBoosters = 3;
+  static const int boostersPerAd = 1;
+  /// Banked (reward) boosters for new players; every level also grants
+  /// 1 free use of each booster and 1 free hint.
+  static const int startingBoosters = 0;
 }

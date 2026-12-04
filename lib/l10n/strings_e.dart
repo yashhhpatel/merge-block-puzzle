@@ -2,6 +2,9 @@
 
 const Map<String, Map<String, String>> objectiveStrings = {
   'en': {
+    'hint': 'Hint',
+    'replay': 'Replay',
+    'noHint': 'No helpful move right now — try a booster!',
     'theme_wood': 'Wooden Workshop',
     'obj_reach': 'Make a {v} block',
     'obj_score': 'Score {v} points',
@@ -21,6 +24,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Reward doubled!',
   },
   'hi': {
+    'hint': 'संकेत',
+    'replay': 'फिर खेलें',
+    'noHint': 'अभी कोई उपयोगी चाल नहीं — बूस्टर आज़माएँ!',
     'theme_wood': 'लकड़ी की कार्यशाला',
     'obj_reach': '{v} ब्लॉक बनाएँ',
     'obj_score': '{v} अंक बनाएँ',
@@ -40,6 +46,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'इनाम दोगुना हुआ!',
   },
   'es': {
+    'hint': 'Pista',
+    'replay': 'Repetir',
+    'noHint': 'No hay una jugada útil ahora: ¡prueba un potenciador!',
     'theme_wood': 'Taller de madera',
     'obj_reach': 'Crea un bloque de {v}',
     'obj_score': 'Consigue {v} puntos',
@@ -59,6 +68,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': '¡Premio duplicado!',
   },
   'fr': {
+    'hint': 'Indice',
+    'replay': 'Rejouer',
+    'noHint': 'Aucun coup utile pour l\'instant — essayez un bonus !',
     'theme_wood': 'Atelier en bois',
     'obj_reach': 'Créez un bloc {v}',
     'obj_score': 'Marquez {v} points',
@@ -78,6 +90,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Récompense doublée !',
   },
   'de': {
+    'hint': 'Tipp',
+    'replay': 'Wiederholen',
+    'noHint': 'Gerade kein guter Zug – probiere einen Booster!',
     'theme_wood': 'Holzwerkstatt',
     'obj_reach': 'Erstelle einen {v}-Block',
     'obj_score': 'Erreiche {v} Punkte',
@@ -97,6 +112,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Belohnung verdoppelt!',
   },
   'pt': {
+    'hint': 'Dica',
+    'replay': 'Repetir',
+    'noHint': 'Nenhuma jogada útil agora — tente um reforço!',
     'theme_wood': 'Oficina de madeira',
     'obj_reach': 'Crie um bloco {v}',
     'obj_score': 'Faça {v} pontos',
@@ -116,6 +134,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Prêmio dobrado!',
   },
   'ru': {
+    'hint': 'Подсказка',
+    'replay': 'Повторить',
+    'noHint': 'Сейчас нет полезного хода — попробуйте бустер!',
     'theme_wood': 'Деревянная мастерская',
     'obj_reach': 'Соберите блок {v}',
     'obj_score': 'Наберите {v} очков',
@@ -135,6 +156,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Награда удвоена!',
   },
   'it': {
+    'hint': 'Suggerimento',
+    'replay': 'Rigioca',
+    'noHint': 'Nessuna mossa utile ora — prova un potenziamento!',
     'theme_wood': 'Bottega di legno',
     'obj_reach': 'Crea un blocco {v}',
     'obj_score': 'Fai {v} punti',
@@ -154,6 +178,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Premio raddoppiato!',
   },
   'ja': {
+    'hint': 'ヒント',
+    'replay': 'リプレイ',
+    'noHint': '今は有効な手がありません — ブースターを使ってみよう！',
     'theme_wood': '木工房',
     'obj_reach': '{v} のブロックを作る',
     'obj_score': '{v} 点を取る',
@@ -173,6 +200,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': '報酬が2倍に！',
   },
   'ko': {
+    'hint': '힌트',
+    'replay': '다시 하기',
+    'noHint': '지금은 좋은 수가 없어요 — 부스터를 써 보세요!',
     'theme_wood': '나무 공방',
     'obj_reach': '{v} 블록 만들기',
     'obj_score': '{v}점 달성',
@@ -192,6 +222,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': '보상 2배 지급!',
   },
   'zh': {
+    'hint': '提示',
+    'replay': '重玩',
+    'noHint': '现在没有好的走法 — 试试道具吧！',
     'theme_wood': '木工坊',
     'obj_reach': '合成 {v} 方块',
     'obj_score': '获得 {v} 分',
@@ -211,6 +244,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': '奖励已翻倍！',
   },
   'ar': {
+    'hint': 'تلميح',
+    'replay': 'إعادة',
+    'noHint': 'لا توجد حركة مفيدة الآن — جرّب معززًا!',
     'theme_wood': 'ورشة الخشب',
     'obj_reach': 'اصنع مكعب {v}',
     'obj_score': 'اجمع {v} نقطة',
@@ -230,6 +266,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'تمت مضاعفة المكافأة!',
   },
   'tr': {
+    'hint': 'İpucu',
+    'replay': 'Tekrar oyna',
+    'noHint': 'Şu an faydalı hamle yok — bir güçlendirici dene!',
     'theme_wood': 'Ahşap Atölye',
     'obj_reach': '{v} bloğu yap',
     'obj_score': '{v} puan topla',
@@ -249,6 +288,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Ödül ikiye katlandı!',
   },
   'id': {
+    'hint': 'Petunjuk',
+    'replay': 'Ulangi',
+    'noHint': 'Belum ada langkah bagus — coba booster!',
     'theme_wood': 'Bengkel Kayu',
     'obj_reach': 'Buat blok {v}',
     'obj_score': 'Raih {v} poin',
@@ -268,6 +310,9 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Hadiah digandakan!',
   },
   'vi': {
+    'hint': 'Gợi ý',
+    'replay': 'Chơi lại',
+    'noHint': 'Chưa có nước đi hữu ích — thử trợ giúp nhé!',
     'theme_wood': 'Xưởng gỗ',
     'obj_reach': 'Tạo khối {v}',
     'obj_score': 'Ghi {v} điểm',
