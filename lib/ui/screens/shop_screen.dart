@@ -51,8 +51,8 @@ class _ShopScreenState extends State<ShopScreen> {
               children: [
                 Expanded(
                   child: PuffyButton(
-                    color: const Color(0xFF6B5BD6),
-                    shade: const Color(0xFF41349A),
+                    color: const Color(0xFFB8763C),
+                    shade: const Color(0xFF6E3B18),
                     onTap: () => Navigator.pop(context, false),
                     child: Text(tr('cancel')),
                   ),
@@ -61,7 +61,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 Expanded(
                   child: PuffyButton(
                     color: AppColors.good,
-                    shade: const Color(0xFF1E9E66),
+                    shade: AppColors.goodDark,
                     onTap: () => Navigator.pop(context, true),
                     child: Text(tr('buy')),
                   ),
@@ -149,7 +149,7 @@ class _ShopScreenState extends State<ShopScreen> {
                     ),
                     Expanded(
                       child: Text(tr('shop'),
-                          style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+                          style: const TextStyle(color: Colors.white, fontSize: 26, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
                     ),
                     StatPill(icon: Icons.monetization_on_rounded, label: '${store.coins}'),
                   ],
@@ -186,7 +186,7 @@ class _ShopScreenState extends State<ShopScreen> {
                   width: double.infinity,
                   height: 52,
                   color: AppColors.good,
-                  shade: const Color(0xFF1E9E66),
+                  shade: AppColors.goodDark,
                   onTap: _freeCoins,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -340,7 +340,7 @@ class _Tabs extends StatelessWidget {
                           child: Text(labels[i],
                               style: TextStyle(
                                 color: i == index ? Colors.white : AppColors.textDim,
-                                fontWeight: FontWeight.w900,
+                                fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
                                 fontSize: 15.5,
                               )),
                         ),
@@ -381,7 +381,7 @@ class _ItemCard extends StatelessWidget {
       crossAxisAlignment: horizontal ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(title, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+        Text(title, style: const TextStyle(color: Colors.white, fontSize: 17, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
         if (subtitle != null)
           Text(subtitle!, style: const TextStyle(color: AppColors.textDim, fontSize: 12.5, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
@@ -394,7 +394,7 @@ class _ItemCard extends StatelessWidget {
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0x40FFFFFF) : const Color(0x22FFFFFF),
+          color: selected ? const Color(0x66000000) : const Color(0x44000000),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: selected ? AppColors.accent : AppColors.panelBorder, width: selected ? 2.5 : 1.2),
           boxShadow: selected ? const [BoxShadow(color: Color(0x55FFC94A), blurRadius: 16)] : null,
@@ -432,7 +432,7 @@ class _Pill extends StatelessWidget {
             Flexible(
               child: Text(text,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 13)),
+                  style: TextStyle(color: color, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, fontSize: 13)),
             ),
           ],
         ),

@@ -288,7 +288,7 @@ class _Piece {
     Color(0xFFFF7AD9),
     Color(0xFF6FC3FF),
     Color(0xFF3DDC97),
-    Color(0xFFB794FF),
+    Color(0xFFFFD36B),
     Color(0xFFFF6B6B),
   ];
 

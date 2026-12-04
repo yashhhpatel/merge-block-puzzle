@@ -48,7 +48,7 @@ class _ModesScreenState extends State<ModesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(tr('unlockAt', {'n': Milestones.modes}),
-                            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                            style: const TextStyle(color: Colors.white, fontSize: 17, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 6),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(6),
@@ -137,7 +137,7 @@ class _ModeCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                      Text(title, style: const TextStyle(color: Colors.white, fontSize: 21, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
                       Text(body,
                           style: const TextStyle(

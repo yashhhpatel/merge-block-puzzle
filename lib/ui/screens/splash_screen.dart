@@ -88,14 +88,14 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    const SunRays(size: 300, color: Color(0xFFB794FF)),
+                    const SunRays(size: 300, color: Color(0xFFFFD36B)),
                     Container(
                       width: 150,
                       height: 150,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(38),
                         boxShadow: const [
-                          BoxShadow(color: Color(0x99B794FF), blurRadius: 40, spreadRadius: 4),
+                          BoxShadow(color: Color(0x99FFC93C), blurRadius: 40, spreadRadius: 4),
                           BoxShadow(color: Color(0x66000000), blurRadius: 20, offset: Offset(0, 12)),
                         ],
                       ),
@@ -116,9 +116,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 30,
-                    fontWeight: FontWeight.w900,
+                    fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
                     letterSpacing: 2,
-                    shadows: [Shadow(color: Color(0xFF6A4FE8), offset: Offset(0, 4))],
+                    shadows: [Shadow(color: AppColors.textShadow, offset: Offset(0, 4))],
                   ),
                 ),
               ),

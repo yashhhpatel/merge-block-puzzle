@@ -216,6 +216,7 @@ void main() {
     // Themes tab.
     await tester.tap(find.text('Themes'));
     await settle(tester);
+    await tester.scrollUntilVisible(find.text('Deep Space'), 150, scrollable: find.byType(Scrollable).last);
     expect(find.text('Deep Space'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

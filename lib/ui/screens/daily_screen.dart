@@ -116,7 +116,7 @@ class _DailyScreenState extends State<DailyScreen> {
                     loc.formatMonthYear(_month),
                     key: ValueKey(_month),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+                    style: const TextStyle(color: Colors.white, fontSize: 19, fontFamily: AppFonts.display, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -199,7 +199,7 @@ class _DailyScreenState extends State<DailyScreen> {
                     colors: [Color(0xFFFFD36B), Color(0xFFE59A1A)],
                   )
                 : null,
-            color: selected ? null : (done ? const Color(0x333DDC97) : const Color(0x14FFFFFF)),
+            color: selected ? null : (done ? const Color(0x333DDC97) : const Color(0x33000000)),
             border: isToday && !selected ? Border.all(color: AppColors.accent, width: 2) : null,
             boxShadow: selected ? const [BoxShadow(color: Color(0x66FFC94A), blurRadius: 10)] : null,
           ),
@@ -210,7 +210,7 @@ class _DailyScreenState extends State<DailyScreen> {
                 '$day',
                 style: TextStyle(
                   color: selected ? Colors.white : (future ? Colors.white70 : Colors.white),
-                  fontWeight: FontWeight.w900,
+                  fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
                   fontSize: 15,
                 ),
               ),
@@ -263,7 +263,7 @@ class _ChallengeCard extends StatelessWidget {
                   children: [
                     Text(
                       isToday ? tr('today') : loc.formatMediumDate(date),
-                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontFamily: AppFonts.display, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -299,8 +299,8 @@ class _ChallengeCard extends StatelessWidget {
             child: PuffyButton(
               width: double.infinity,
               height: 56,
-              color: done ? const Color(0xFF6B5BD6) : AppColors.accent,
-              shade: done ? const Color(0xFF41349A) : AppColors.accentDark,
+              color: done ? const Color(0xFFB8763C) : AppColors.accent,
+              shade: done ? const Color(0xFF6E3B18) : AppColors.accentDark,
               onTap: onPlay,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -340,7 +340,7 @@ class _Chip extends StatelessWidget {
           children: [
             if (icon != null) Icon(icon, size: 14, color: color),
             if (icon != null) const SizedBox(width: 3),
-            Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 12.5)),
+            Text(text, style: TextStyle(color: color, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, fontSize: 12.5)),
           ],
         ),
       );
@@ -382,7 +382,7 @@ class _StreakCard extends StatelessWidget {
               const Text('🔥', style: TextStyle(fontSize: 24)),
               const SizedBox(width: 6),
               Text(tr('streakDays', {'n': streak}),
-                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
               const Spacer(),
               Text(tr('streakRewards'),
                   style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w800, fontSize: 13)),
@@ -425,7 +425,7 @@ class _StreakDay extends StatelessWidget {
     final box = Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: done ? const Color(0x553DDC97) : (next ? const Color(0x44FFC94A) : const Color(0x14FFFFFF)),
+        color: done ? const Color(0x553DDC97) : (next ? const Color(0x44FFC94A) : const Color(0x33000000)),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: next ? AppColors.accent : (done ? AppColors.good : Colors.transparent), width: 1.5),
       ),
@@ -441,7 +441,7 @@ class _StreakDay extends StatelessWidget {
             size: 18,
             color: done ? AppColors.good : (day == 7 ? const Color(0xFFFF7AD9) : AppColors.accent),
           ),
-          Text('$coins', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+          Text('$coins', style: const TextStyle(color: Colors.white, fontSize: 11, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
         ],
       ),
     );

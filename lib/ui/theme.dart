@@ -1,22 +1,43 @@
 import 'package:flutter/material.dart';
 
-/// Visual identity: a dusk-sky backdrop with a frosted glass board and
-/// glossy jewel-tone blocks.
+/// Visual identity: a warm oak tabletop, a dark walnut board, glossy toy
+/// blocks, chocolate HUD capsules and gold accents.
 class AppColors {
-  static const bgTop = Color(0xFF1B1446);
-  static const bgMid = Color(0xFF2B1F6B);
-  static const bgBottom = Color(0xFF0E2A4F);
-  static const panel = Color(0x33FFFFFF);
-  static const panelBorder = Color(0x40FFFFFF);
-  static const cell = Color(0x1AFFFFFF);
-  static const accent = Color(0xFFFFC94A);
-  static const accentDark = Color(0xFFE59A1A);
-  static const good = Color(0xFF3DDC97);
-  static const danger = Color(0xFFFF5C7A);
+  // Window / system bar colours (wood tones).
+  static const bgTop = Color(0xFF8A5A33);
+  static const bgMid = Color(0xFF9C6A3E);
+  static const bgBottom = Color(0xFF5E3A1E);
+
+  // Wood materials.
+  static const woodLight = Color(0xFFD9A066);
+  static const woodMid = Color(0xFFB07A45);
+  static const woodDark = Color(0xFF7A4A24);
+  static const walnut = Color(0xFF4A2A16);
+  static const chocolate = Color(0xFF2E1A0E);
+  static const frame = Color(0xFF8E5A2E);
+
+  static const panel = Color(0x55000000);
+  static const panelBorder = Color(0x80E8B878);
+  static const cell = Color(0xFF2A170C);
+  static const cellRim = Color(0xFF4A2D18);
+
+  static const accent = Color(0xFFFFC93C);
+  static const accentDark = Color(0xFFD9901A);
+  static const gold = Color(0xFFFFD45A);
+  static const goldDeep = Color(0xFFC9860F);
+  static const good = Color(0xFF4CC94F);
+  static const goodDark = Color(0xFF2E8F33);
+  static const danger = Color(0xFFFF6B3D);
   static const text = Colors.white;
-  static const textDim = Color(0xB3FFFFFF);
+  static const textDim = Color(0xE0F6E3C8);
+  static const textShadow = Color(0xFF5A2E12);
 }
 
+/// Font families (bundled, SIL OFL).
+class AppFonts {
+  static const display = 'Fredoka';
+  static const body = 'Nunito';
+}
 /// One gradient pair per power of two; repeats with a hue shift past 2^20.
 const List<(Color, Color)> _tilePalette = [
   (Color(0xFF9AA5B1), Color(0xFF6B7785)), // 1 (unused)
@@ -76,10 +97,18 @@ String formatScore(int n) {
 ThemeData buildTheme() => ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.bgTop,
+      scaffoldBackgroundColor: AppColors.bgMid,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF6A4FE8),
+        seedColor: AppColors.woodMid,
         brightness: Brightness.dark,
+        primary: AppColors.accent,
       ),
-      fontFamily: 'Roboto',
+      fontFamily: AppFonts.body,
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.chocolate,
+        contentTextStyle: TextStyle(fontFamily: AppFonts.body, fontWeight: FontWeight.w800, color: Colors.white),
+        shape: StadiumBorder(side: BorderSide(color: AppColors.panelBorder)),
+      ),
+      timePickerTheme: const TimePickerThemeData(backgroundColor: AppColors.walnut),
+      dialogTheme: const DialogThemeData(backgroundColor: AppColors.walnut),
     );

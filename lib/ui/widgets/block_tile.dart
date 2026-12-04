@@ -210,7 +210,7 @@ class _SkinPaint extends StatelessWidget {
               style: TextStyle(
                 color: light,
                 fontSize: fs,
-                fontWeight: FontWeight.w900,
+                fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
                 height: 1,
                 shadows: [Shadow(color: light, blurRadius: size * 0.18)],
               )),
@@ -240,7 +240,7 @@ class _SkinPaint extends StatelessWidget {
               style: TextStyle(
                 color: Colors.white,
                 fontSize: fs * 0.95,
-                fontWeight: FontWeight.w900,
+                fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
                 height: 1,
                 shadows: [Shadow(color: dark, offset: Offset(size * 0.03, size * 0.03))],
               )),
@@ -266,7 +266,7 @@ class _SkinPaint extends StatelessWidget {
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: fs,
-                      fontWeight: FontWeight.w900,
+                      fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
                       height: 1,
                       shadows: [Shadow(color: dark, blurRadius: 3, offset: const Offset(0, 1))],
                     )),
@@ -326,7 +326,7 @@ class _SkinPaint extends StatelessWidget {
                     style: TextStyle(
                       color: textColor,
                       fontSize: fs,
-                      fontWeight: FontWeight.w900,
+                      fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
                       height: 1,
                       shadows: [Shadow(color: dark, offset: const Offset(0, 2), blurRadius: 1)],
                     ),
@@ -419,7 +419,7 @@ class _WildPaintState extends State<_WildPaint> with SingleTickerProviderStateMi
               Color(0xFFFFD36B),
               Color(0xFF52E5A0),
               Color(0xFF4FD1FF),
-              Color(0xFFB794FF),
+              Color(0xFFFFD36B),
               Color(0xFFFF6B6B),
             ],
           ),
@@ -567,7 +567,7 @@ class _LockedPaint extends StatelessWidget {
         children: [
           Icon(Icons.lock_rounded, color: const Color(0xFFFFD36B), size: size * 0.4),
           Text(formatValue(lockExp),
-              style: TextStyle(color: light, fontSize: size * 0.22, fontWeight: FontWeight.w900, height: 1)),
+              style: TextStyle(color: light, fontSize: size * 0.22, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, height: 1)),
         ],
       ),
     );

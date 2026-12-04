@@ -23,7 +23,7 @@ class _Title extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 28,
-          fontWeight: FontWeight.w900,
+          fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
           color: color,
           letterSpacing: 1,
           shadows: const [Shadow(color: Color(0x66000000), offset: Offset(0, 3))],
@@ -31,9 +31,9 @@ class _Title extends StatelessWidget {
       );
 }
 
-const _green = (AppColors.good, Color(0xFF1E9E66));
+const _green = (AppColors.good, AppColors.goodDark);
 const _blue = (Color(0xFF6FA8FF), Color(0xFF3A6FD0));
-const _purple = (Color(0xFFB07CFF), Color(0xFF7A4BD6));
+const _purple = (Color(0xFFE07A3C), Color(0xFF9A4A1C));
 
 PuffyButton _btn(String text, (Color, Color) c, VoidCallback? onTap, {IconData? icon, double height = 56}) =>
     PuffyButton(
@@ -174,7 +174,7 @@ class _LevelCompleteDialogState extends State<LevelCompleteDialog> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFFF7AD9), Color(0xFFB07CFF)]),
+                  gradient: const LinearGradient(colors: [Color(0xFFFF7AD9), Color(0xFFE07A3C)]),
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: const [BoxShadow(color: Color(0x66FF7AD9), blurRadius: 14)],
                 ),
@@ -186,7 +186,7 @@ class _LevelCompleteDialogState extends State<LevelCompleteDialog> {
                         const Icon(Icons.lock_open_rounded, color: Colors.white, size: 20),
                         const SizedBox(width: 6),
                         Text(tr('newUnlocks').toUpperCase(),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                            style: const TextStyle(color: Colors.white, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -228,7 +228,7 @@ class _LevelCompleteDialogState extends State<LevelCompleteDialog> {
     );
   }
 
-  static const _valueStyle = TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900);
+  static const _valueStyle = TextStyle(color: Colors.white, fontSize: 18, fontFamily: AppFonts.display, fontWeight: FontWeight.w700);
 
   Widget _row(String k, Widget v, {IconData? icon}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
@@ -279,7 +279,7 @@ class GameOverDialog extends StatelessWidget {
           const SizedBox(height: 4),
           CountUp(
             value: game.score,
-            style: const TextStyle(color: Colors.white, fontSize: 44, fontWeight: FontWeight.w900),
+            style: const TextStyle(color: Colors.white, fontSize: 44, fontFamily: AppFonts.display, fontWeight: FontWeight.w700),
           ),
           if (game.newBest)
             Pulse(
@@ -288,7 +288,7 @@ class GameOverDialog extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(12)),
                 child: Text(tr('newBest').toUpperCase(),
-                    style: const TextStyle(color: Color(0xFF5A3A00), fontWeight: FontWeight.w900)),
+                    style: const TextStyle(color: Color(0xFF5A3A00), fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
               ),
             )
           else if (!game.isDaily)
@@ -303,7 +303,7 @@ class GameOverDialog extends StatelessWidget {
                 CountUp(
                   value: game.lastCoins,
                   prefix: ' +',
-                  style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+                  style: const TextStyle(color: Colors.white, fontSize: 18, fontFamily: AppFonts.display, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -315,7 +315,7 @@ class GameOverDialog extends StatelessWidget {
               child: PuffyButton(
                 width: double.infinity,
                 color: AppColors.good,
-                shade: const Color(0xFF1E9E66),
+                shade: AppColors.goodDark,
                 onTap: canRevive
                     ? () {
                         Navigator.pop(context);
@@ -406,15 +406,15 @@ class _BoosterAdDialogState extends State<BoosterAdDialog> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                const SunRays(size: 190, color: Color(0xFFB794FF)),
+                const SunRays(size: 190, color: Color(0xFFFFD36B)),
                 Pulse(
                   child: Container(
                     width: 86,
                     height: 86,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: const LinearGradient(colors: [Color(0xFF9D8CFF), Color(0xFF6A4FE8)]),
-                      boxShadow: [BoxShadow(color: const Color(0xFF9D8CFF).withAlpha(150), blurRadius: 24)],
+                      gradient: const LinearGradient(colors: [Color(0xFFFFB347), AppColors.textShadow]),
+                      boxShadow: [BoxShadow(color: const Color(0xFFFFB347).withAlpha(150), blurRadius: 24)],
                     ),
                     child: Icon(icon, color: Colors.white, size: 46),
                   ),
@@ -426,7 +426,7 @@ class _BoosterAdDialogState extends State<BoosterAdDialog> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(color: AppColors.good, borderRadius: BorderRadius.circular(10)),
                     child: Text('+${AppConfig.boostersPerAd}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                        style: const TextStyle(color: Colors.white, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, fontSize: 16)),
                   ),
                 ),
               ],
@@ -445,7 +445,7 @@ class _BoosterAdDialogState extends State<BoosterAdDialog> {
               width: double.infinity,
               height: 58,
               color: AppColors.good,
-              shade: const Color(0xFF1E9E66),
+              shade: AppColors.goodDark,
               onTap: _watching ? null : _watch,
               child: _watching
                   ? const SizedBox(
@@ -533,7 +533,7 @@ class MechanicIntroDialog extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(color: AppColors.danger, borderRadius: BorderRadius.circular(12)),
             child: Text(tr('newMechanic').toUpperCase(),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+                style: const TextStyle(color: Colors.white, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
           ),
           const SizedBox(height: 12),
           _Title(tr('mech_${mechanic.name}')),
@@ -542,7 +542,7 @@ class MechanicIntroDialog extends StatelessWidget {
             height: 120,
             child: Stack(
               alignment: Alignment.center,
-              children: [const SunRays(size: 200, color: Color(0xFFB794FF)), Pulse(amount: 0.04, child: demo)],
+              children: [const SunRays(size: 200, color: Color(0xFFFFD36B)), Pulse(amount: 0.04, child: demo)],
             ),
           ),
           const SizedBox(height: 12),
@@ -620,7 +620,7 @@ class _DoubleRewardButtonState extends State<DoubleRewardButton> {
                 children: [
                   const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
                   const SizedBox(width: 6),
-                  Text(tr('doubled'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                  Text(tr('doubled'), style: const TextStyle(color: Colors.white, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
                 ],
               ),
             )

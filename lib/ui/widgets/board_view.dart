@@ -6,6 +6,7 @@ import '../../services/audio_service.dart';
 import '../theme.dart';
 import 'block_tile.dart';
 import 'fx.dart';
+import 'wood.dart';
 
 /// Interactive board. Drag the top block of a column onto another column,
 /// or tap a column to pick its top block and tap a destination.
@@ -82,12 +83,8 @@ class _BoardViewState extends State<BoardView> {
                       top: cellOrigin(c, r).dy,
                       width: tile,
                       height: tile,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: AppColors.cell,
-                          borderRadius: BorderRadius.circular(tile * 0.2),
-                        ),
-                      ),
+                      child: InsetCell(size: tile),
+
                     ),
                 // Danger glow on columns that would overflow on the next rise.
                 for (var c = 0; c < b.cols; c++)
@@ -366,11 +363,11 @@ class _FloatText extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: big ? cell * 0.62 : (text.danger ? cell * 0.42 : cell * 0.3),
-          fontWeight: FontWeight.w900,
+          fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
           fontStyle: big ? FontStyle.italic : FontStyle.normal,
           color: big ? AppColors.accent : (text.danger ? AppColors.danger : Colors.white),
           shadows: const [
-            Shadow(color: Color(0xAA2B1F6B), offset: Offset(0, 3), blurRadius: 0),
+            Shadow(color: Color(0xAA3B1E0C), offset: Offset(0, 3), blurRadius: 0),
             Shadow(color: Color(0x88000000), blurRadius: 8),
           ],
         ),

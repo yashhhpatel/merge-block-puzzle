@@ -33,7 +33,7 @@ class SubPage extends StatelessWidget {
                       child: Text(
                         title,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900),
+                        style: const TextStyle(color: Colors.white, fontSize: 26, fontFamily: AppFonts.display, fontWeight: FontWeight.w700),
                       ),
                     ),
                     ?trailing,
@@ -68,7 +68,7 @@ class SectionLabel extends StatelessWidget {
         child: Text(
           text.toUpperCase(),
           style: const TextStyle(
-              color: AppColors.accent, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.6),
+              color: AppColors.accent, fontSize: 13, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, letterSpacing: 1.6),
         ),
       );
 }
@@ -82,7 +82,7 @@ class RowGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0x26FFFFFF),
+        color: const Color(0x4D000000),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.panelBorder),
       ),
@@ -181,7 +181,7 @@ class GameSwitch extends StatelessWidget {
         height: 30,
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: value ? AppColors.good : const Color(0x40FFFFFF),
+          color: value ? AppColors.good : const Color(0x66000000),
           borderRadius: BorderRadius.circular(20),
         ),
         child: AnimatedAlign(

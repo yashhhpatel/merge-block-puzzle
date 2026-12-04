@@ -34,7 +34,7 @@ class LevelsScreen extends StatelessWidget {
                       iconSize: 28,
                     ),
                     Text(tr('levels'),
-                        style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+                        style: const TextStyle(color: Colors.white, fontSize: 26, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
                     const Spacer(),
                     StatPill(icon: Icons.star_rounded, label: '${s.totalStars}'),
                   ],
@@ -83,7 +83,7 @@ class _LevelCard extends StatelessWidget {
           : null,
       child: Container(
         decoration: BoxDecoration(
-          color: unlocked ? const Color(0x33FFFFFF) : const Color(0x14FFFFFF),
+          color: unlocked ? const Color(0x55000000) : const Color(0x33000000),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: current ? AppColors.accent : AppColors.panelBorder,
@@ -97,7 +97,7 @@ class _LevelCard extends StatelessWidget {
                 style: TextStyle(
                   color: unlocked ? Colors.white : Colors.white38,
                   fontSize: 26,
-                  fontWeight: FontWeight.w900,
+                  fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
                 )),
             const SizedBox(height: 6),
             unlocked

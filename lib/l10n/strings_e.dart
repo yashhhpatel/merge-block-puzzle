@@ -2,6 +2,7 @@
 
 const Map<String, Map<String, String>> objectiveStrings = {
   'en': {
+    'theme_wood': 'Wooden Workshop',
     'obj_reach': 'Make a {v} block',
     'obj_score': 'Score {v} points',
     'obj_ice': 'Break {v} ice blocks',
@@ -20,6 +21,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Reward doubled!',
   },
   'hi': {
+    'theme_wood': 'लकड़ी की कार्यशाला',
     'obj_reach': '{v} ब्लॉक बनाएँ',
     'obj_score': '{v} अंक बनाएँ',
     'obj_ice': '{v} बर्फ़ ब्लॉक तोड़ें',
@@ -38,6 +40,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'इनाम दोगुना हुआ!',
   },
   'es': {
+    'theme_wood': 'Taller de madera',
     'obj_reach': 'Crea un bloque de {v}',
     'obj_score': 'Consigue {v} puntos',
     'obj_ice': 'Rompe {v} bloques de hielo',
@@ -56,6 +59,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': '¡Premio duplicado!',
   },
   'fr': {
+    'theme_wood': 'Atelier en bois',
     'obj_reach': 'Créez un bloc {v}',
     'obj_score': 'Marquez {v} points',
     'obj_ice': 'Brisez {v} blocs de glace',
@@ -74,6 +78,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Récompense doublée !',
   },
   'de': {
+    'theme_wood': 'Holzwerkstatt',
     'obj_reach': 'Erstelle einen {v}-Block',
     'obj_score': 'Erreiche {v} Punkte',
     'obj_ice': 'Zerbrich {v} Eisblöcke',
@@ -92,6 +97,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Belohnung verdoppelt!',
   },
   'pt': {
+    'theme_wood': 'Oficina de madeira',
     'obj_reach': 'Crie um bloco {v}',
     'obj_score': 'Faça {v} pontos',
     'obj_ice': 'Quebre {v} blocos de gelo',
@@ -110,6 +116,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Prêmio dobrado!',
   },
   'ru': {
+    'theme_wood': 'Деревянная мастерская',
     'obj_reach': 'Соберите блок {v}',
     'obj_score': 'Наберите {v} очков',
     'obj_ice': 'Разбейте {v} ледяных блоков',
@@ -128,6 +135,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Награда удвоена!',
   },
   'it': {
+    'theme_wood': 'Bottega di legno',
     'obj_reach': 'Crea un blocco {v}',
     'obj_score': 'Fai {v} punti',
     'obj_ice': 'Rompi {v} blocchi di ghiaccio',
@@ -146,6 +154,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Premio raddoppiato!',
   },
   'ja': {
+    'theme_wood': '木工房',
     'obj_reach': '{v} のブロックを作る',
     'obj_score': '{v} 点を取る',
     'obj_ice': '氷ブロックを{v}個割る',
@@ -164,6 +173,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': '報酬が2倍に！',
   },
   'ko': {
+    'theme_wood': '나무 공방',
     'obj_reach': '{v} 블록 만들기',
     'obj_score': '{v}점 달성',
     'obj_ice': '얼음 블록 {v}개 깨기',
@@ -182,6 +192,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': '보상 2배 지급!',
   },
   'zh': {
+    'theme_wood': '木工坊',
     'obj_reach': '合成 {v} 方块',
     'obj_score': '获得 {v} 分',
     'obj_ice': '打碎 {v} 个冰块',
@@ -200,6 +211,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': '奖励已翻倍！',
   },
   'ar': {
+    'theme_wood': 'ورشة الخشب',
     'obj_reach': 'اصنع مكعب {v}',
     'obj_score': 'اجمع {v} نقطة',
     'obj_ice': 'اكسر {v} مكعبات جليد',
@@ -218,6 +230,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'تمت مضاعفة المكافأة!',
   },
   'tr': {
+    'theme_wood': 'Ahşap Atölye',
     'obj_reach': '{v} bloğu yap',
     'obj_score': '{v} puan topla',
     'obj_ice': '{v} buz bloğu kır',
@@ -236,6 +249,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Ödül ikiye katlandı!',
   },
   'id': {
+    'theme_wood': 'Bengkel Kayu',
     'obj_reach': 'Buat blok {v}',
     'obj_score': 'Raih {v} poin',
     'obj_ice': 'Pecahkan {v} blok es',
@@ -254,6 +268,7 @@ const Map<String, Map<String, String>> objectiveStrings = {
     'doubled': 'Hadiah digandakan!',
   },
   'vi': {
+    'theme_wood': 'Xưởng gỗ',
     'obj_reach': 'Tạo khối {v}',
     'obj_score': 'Ghi {v} điểm',
     'obj_ice': 'Phá {v} khối băng',

@@ -37,12 +37,12 @@ class LanguagesScreen extends StatelessWidget {
                           height: 34,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: const Color(0x33FFFFFF),
+                            color: const Color(0x55000000),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(lang.code.toUpperCase(),
                               style: const TextStyle(
-                                  color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                                  color: Colors.white, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, fontSize: 13)),
                         ),
                         const SizedBox(width: 14),
                         Expanded(

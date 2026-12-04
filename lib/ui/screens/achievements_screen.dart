@@ -91,7 +91,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
     );
   }
 
-  static const _big = TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, height: 1.1);
+  static const _big = TextStyle(color: Colors.white, fontSize: 28, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, height: 1.1);
 
   Widget _stat(String k, String v) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -99,7 +99,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
           Expanded(
             child: Text(k, style: const TextStyle(color: AppColors.textDim, fontSize: 15.5, fontWeight: FontWeight.w700)),
           ),
-          Text(v, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+          Text(v, style: const TextStyle(color: Colors.white, fontSize: 16, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
         ]),
       );
 
@@ -119,7 +119,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
       duration: const Duration(milliseconds: 300),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: canClaim ? const Color(0x33FFC94A) : const Color(0x26FFFFFF),
+        color: canClaim ? const Color(0x33FFC94A) : const Color(0x4D000000),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: canClaim ? AppColors.accent : AppColors.panelBorder, width: canClaim ? 2 : 1),
       ),
@@ -133,7 +133,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
               gradient: LinearGradient(
                 colors: maxed
                     ? const [Color(0xFFFFE08A), Color(0xFFE08A00)]
-                    : const [Color(0xFF9D8CFF), Color(0xFF6A4FE8)],
+                    : const [Color(0xFFFFB347), AppColors.textShadow],
               ),
             ),
             child: Icon(a.icon, color: Colors.white, size: 26),
@@ -148,7 +148,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                     Flexible(
                       child: Text(tr(a.titleKey),
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+                          style: const TextStyle(color: Colors.white, fontSize: 16, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
                     ),
                     const SizedBox(width: 6),
                     for (var i = 0; i < a.tiers.length; i++)
@@ -193,7 +193,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                 height: 40,
                 radius: 12,
                 color: AppColors.good,
-                shade: const Color(0xFF1E9E66),
+                shade: AppColors.goodDark,
                 onTap: () => _claim(a),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

@@ -17,6 +17,7 @@ import '../widgets/board_view.dart';
 import '../widgets/common.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/fx.dart';
+import '../widgets/wood.dart';
 import 'celebration_screen.dart';
 import 'settings_screen.dart';
 
@@ -263,8 +264,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           width: 48,
           height: 44,
           radius: 14,
-          color: const Color(0xFF6B5BD6),
-          shade: const Color(0xFF41349A),
+          color: const Color(0xFFB8763C),
+          shade: const Color(0xFF6E3B18),
           onTap: _pause,
           child: const Icon(Icons.pause_rounded, size: 28),
         ),
@@ -297,7 +298,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                       _title.toUpperCase(),
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          color: AppColors.accent, fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1.2),
+                          color: AppColors.accent, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, fontSize: 15, letterSpacing: 1.2),
                     ),
                   ),
                   if (g.config.gravityFlip) ...[
@@ -320,7 +321,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 duration: const Duration(milliseconds: 400),
                 builder: (_, v, _) => Text(
                   formatScore(v),
-                  style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w900, height: 1.1),
+                  style: const TextStyle(color: Colors.white, fontSize: 36, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, height: 1.1),
                 ),
               ),
             ],
@@ -342,7 +343,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         label = Text('${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
             style: TextStyle(
               color: secs <= 10 ? AppColors.danger : Colors.white,
-              fontWeight: FontWeight.w900,
+              fontFamily: AppFonts.display, fontWeight: FontWeight.w700,
               fontSize: 18,
             ));
         progress = (g.timeLeft / g.config.timeLimit).clamp(0.0, 1.0);
@@ -354,7 +355,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         );
       case GameMode.endless:
         label = Text(tr('best').toUpperCase(),
-            style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w900, letterSpacing: 1.5));
+            style: const TextStyle(color: AppColors.textDim, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, letterSpacing: 1.5));
         progress = g.best == 0 ? 0 : (g.score / g.best).clamp(0.0, 1.0);
         barColor = AppColors.accent;
         icon = const Icon(Icons.all_inclusive_rounded, color: Color(0xFF6FC3FF), size: 46);
@@ -368,7 +369,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           _ => '${min(v, target)}/$target',
         };
         label = Text(countText.toUpperCase(),
-            style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w900, letterSpacing: 1.2));
+            style: const TextStyle(color: AppColors.textDim, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, letterSpacing: 1.2));
         progress = g.goalProgress;
         barColor = o.type == ObjectiveType.defeatBoss
             ? Color.lerp(AppColors.danger, AppColors.good, progress)!
@@ -429,26 +430,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Widget _boardPanel() {
     return Shake(
       tick: g.shakeTick,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: const Color(0x2A000000),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: g.hammerMode ? AppColors.danger : (g.swapMode ? const Color(0xFF6FC3FF) : AppColors.panelBorder),
-            width: g.hammerMode || g.swapMode ? 2.5 : 1.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: g.hammerMode
-                  ? AppColors.danger.withAlpha(90)
-                  : (g.swapMode ? const Color(0x806FC3FF) : const Color(0x40000000)),
-              blurRadius: 20,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
+      child: WoodenBoard(
+        highlight: g.hammerMode ? AppColors.danger : (g.swapMode ? const Color(0xFF6FC3FF) : null),
         child: Stack(
           children: [
             Positioned.fill(child: BoardView(game: g)),
@@ -498,7 +481,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         if (g.config.gravityFlip)
           const Icon(Icons.arrow_downward_rounded, color: AppColors.textDim, size: 18),
         Text(tr('next').toUpperCase(),
-            style: const TextStyle(color: AppColors.textDim, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+            style: const TextStyle(color: AppColors.textDim, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
         const SizedBox(width: 10),
         for (var i = 0; i < g.nextRow.length; i++)
           Padding(
@@ -531,7 +514,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 border: Border.all(color: const Color(0xFF9EE7FF)),
               ),
               child: Text('❄ ${g.freezeMoves}',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                  style: const TextStyle(color: Colors.white, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, fontSize: 13)),
             ),
           )
         else
@@ -626,8 +609,8 @@ class _BoosterButton extends StatelessWidget {
         PuffyButton(
           height: 58,
           radius: 16,
-          color: active ? activeColor : const Color(0xFF6B5BD6),
-          shade: active ? Color.lerp(activeColor, Colors.black, 0.3)! : const Color(0xFF41349A),
+          color: active ? activeColor : const Color(0xFFB8763C),
+          shade: active ? Color.lerp(activeColor, Colors.black, 0.3)! : const Color(0xFF6E3B18),
           onTap: onTap,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -662,7 +645,7 @@ class _BoosterButton extends StatelessWidget {
                         children: [
                           const Icon(Icons.smart_display_rounded, size: 15, color: Colors.white),
                           Text(' +${AppConfig.boostersPerAd}',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                              style: const TextStyle(color: Colors.white, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -678,7 +661,7 @@ class _BoosterButton extends StatelessWidget {
                     ),
                     child: Text('$count',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Color(0xFF5A3A00), fontWeight: FontWeight.w900, fontSize: 13)),
+                        style: const TextStyle(color: Color(0xFF5A3A00), fontFamily: AppFonts.display, fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
           ),
         ),
@@ -732,7 +715,7 @@ class _MovesChip extends StatelessWidget {
       duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: low ? AppColors.danger : const Color(0x33FFFFFF),
+        color: low ? AppColors.danger : const Color(0x55000000),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -745,7 +728,7 @@ class _MovesChip extends StatelessWidget {
             transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
             child: Text('${tr('movesLeft')}: $left',
                 key: ValueKey(left),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                style: const TextStyle(color: Colors.white, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, fontSize: 13)),
           ),
         ],
       ),
@@ -777,7 +760,7 @@ class _GoalIntro extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 18),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xEE3A2C8A), Color(0xEE22195A)]),
+            gradient: const LinearGradient(colors: [Color(0xF25C3520), Color(0xF23A2112)]),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: AppColors.accent, width: 2),
             boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 24)],
@@ -787,11 +770,11 @@ class _GoalIntro extends StatelessWidget {
             children: [
               Text(tr('goal').toUpperCase(),
                   style: const TextStyle(
-                      color: AppColors.accent, fontWeight: FontWeight.w900, letterSpacing: 2, fontSize: 14)),
+                      color: AppColors.accent, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, letterSpacing: 2, fontSize: 14)),
               const SizedBox(height: 6),
               Text(text,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, height: 1.25)),
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontFamily: AppFonts.display, fontWeight: FontWeight.w700, height: 1.25)),
             ],
           ),
         ),

@@ -5,7 +5,7 @@ import 'level_config.dart';
 
 enum SkinStyle { classic, candy, neon, gem, retro }
 
-enum Particles { orbs, bubbles, petals, fireflies, stars }
+enum Particles { none, orbs, bubbles, petals, fireflies, stars }
 
 class SkinDef {
   const SkinDef(this.id, this.style, {this.price = 0, this.unlockLevel = 0});
@@ -62,6 +62,14 @@ class Cosmetics extends ChangeNotifier {
   ];
 
   static const themes = [
+    // Default look: a static oak tabletop (colours = light, mid, dark wood).
+    ThemeDef(
+      'wood',
+      colors: [Color(0xFFD9A066), Color(0xFFB07A45), Color(0xFF6E4220)],
+      glow: [Color(0x00000000)],
+      particles: Particles.none,
+      music: MusicSpec(bpm: 92, transpose: -2, progression: 0, minor: false),
+    ),
     ThemeDef(
       'dusk',
       colors: [Color(0xFF1B1446), Color(0xFF2B1F6B), Color(0xFF0E2A4F)],

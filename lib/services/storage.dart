@@ -113,9 +113,9 @@ class Storage {
   String get skin => _p.getString('skin') ?? 'classic';
   set skin(String v) => _p.setString('skin', v);
 
-  Set<String> get ownedThemes => {'dusk', ...?_p.getStringList('themes')};
+  Set<String> get ownedThemes => {'wood', 'dusk', ...?_p.getStringList('themes')};
   void addTheme(String id) => _p.setStringList('themes', (ownedThemes..add(id)).toList());
-  String get theme => _p.getString('theme') ?? 'dusk';
+  String get theme => _p.getString('theme') ?? 'wood';
   set theme(String v) => _p.setString('theme', v);
 
   // ---------------------------------------------------------- onboarding --

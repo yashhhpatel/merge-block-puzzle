@@ -125,7 +125,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         RowGroup(rows: [
           SettingRow(
             icon: Icons.translate_rounded,
-            color: const Color(0xFFB07CFF),
+            color: const Color(0xFFE07A3C),
             title: tr('language'),
             value: L10n.instance.current.nativeName,
             onTap: () => _go(const LanguagesScreen()),

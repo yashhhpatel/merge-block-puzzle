@@ -80,13 +80,13 @@ class _RemoveAdsScreenState extends State<RemoveAdsScreen> {
         Text(
           tr('removeAdsHeadline'),
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
+          style: const TextStyle(color: Colors.white, fontSize: 24, fontFamily: AppFonts.display, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 18),
         RowGroup(rows: [
           SettingRow(icon: Icons.view_day_rounded, color: const Color(0xFF6FA8FF), title: tr('noBanner'),
               trailing: const Icon(Icons.check_rounded, color: AppColors.good)),
-          SettingRow(icon: Icons.fullscreen_rounded, color: const Color(0xFFB07CFF), title: tr('noInterstitial'),
+          SettingRow(icon: Icons.fullscreen_rounded, color: const Color(0xFFE07A3C), title: tr('noInterstitial'),
               trailing: const Icon(Icons.check_rounded, color: AppColors.good)),
           SettingRow(icon: Icons.rocket_launch_rounded, color: const Color(0xFFFFB36B), title: tr('noAppOpen'),
               trailing: const Icon(Icons.check_rounded, color: AppColors.good)),
@@ -120,7 +120,7 @@ class _RemoveAdsScreenState extends State<RemoveAdsScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(billing.price,
-                    style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900)),
+                    style: const TextStyle(color: Colors.white, fontSize: 40, fontFamily: AppFonts.display, fontWeight: FontWeight.w700)),
                 const SizedBox(width: 6),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -136,7 +136,7 @@ class _RemoveAdsScreenState extends State<RemoveAdsScreen> {
               width: double.infinity,
               height: 60,
               color: AppColors.good,
-              shade: const Color(0xFF1E9E66),
+              shade: AppColors.goodDark,
               onTap: buying ? null : billing.buy,
               child: buying
                   ? const SizedBox(

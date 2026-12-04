@@ -80,7 +80,7 @@ class ContactScreen extends StatelessWidget {
               PuffyButton(
                 width: double.infinity,
                 color: AppColors.good,
-                shade: const Color(0xFF1E9E66),
+                shade: AppColors.goodDark,
                 onTap: () => _email(context),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -95,8 +95,8 @@ class ContactScreen extends StatelessWidget {
               PuffyButton(
                 width: double.infinity,
                 height: 50,
-                color: const Color(0xFF6B5BD6),
-                shade: const Color(0xFF41349A),
+                color: const Color(0xFFB8763C),
+                shade: const Color(0xFF6E3B18),
                 onTap: () => _copy(context),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
